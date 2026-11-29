@@ -5,7 +5,12 @@
     <title>青罗矢量预览</title>
     <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no">
     <link href="/static/assets/maplibre-gl-js/v5.0.1/maplibre-gl.css" rel="stylesheet">
+    <!-- 样式切换控件：视觉规范对齐 MapLibre 原生按钮，右下角图标 + 卡片浮层 -->
+    <link id="chilo-style-switcher-css" href="/static/assets/chilo-style-switcher.css" rel="stylesheet">
     <script src="/static/assets/maplibre-gl-js/v5.0.1/maplibre-gl.js"></script>
+    <!-- 与 OpenLayers 预览页共用的 TileJSON 数据源描述 -->
+    <script src="/static/assets/chilo-tile-source.js"></script>
+    <script src="/static/assets/chilo-style-switcher.js"></script>
     <style>
         body {
             margin: 0;
@@ -108,142 +113,221 @@
 </div>
 <div id="map"></div>
 <script>
-    function showMap(tileName, scheme, result, style) {
-        const hostUrl = `${window.location.protocol}//${window.location.host}`
+    /*
+     * 统一矢量瓦片预览页。
+     *
+     * 原先由两个模板分别承载：
+     *   - maplibre-vector.html：mbtiles / vtpk / tpk 等打包格式，加载完整制图样式
+     *   - maplibre-pbf.html   ：带 metadata.json 的松散 pbf 瓦片目录，使用内置调试图层
+     * 这里按数据源类型自适应，两套渲染策略都保留；样式选择交给
+     * /static/assets/chilo-style-switcher.js（内置样式 + 7 款开源 OpenMapTiles 样式）。
+     */
+
+    /*
+     * TileJSON 解析（scheme / format / bounds / center / 初始视图）统一放在
+     * /static/assets/chilo-tile-source.js；OpenLayers 预览页复用同一份实现，
+     * 这样两个引擎请求的瓦片 URL 与 y 轴方向永远一致。
+     */
+    const TileSource = ChiloTileSource;
+    const getTileSourceProfile = TileSource.getProfile;
+
+    function showMap(tileName, result, profile) {
+        const hostUrl = `${window.location.protocol}//${window.location.host}`;
+
+        const source = TileSource.buildSource(tileName, result, profile, hostUrl, {
+            // 原 maplibre-vector.html 传递 bounds，原 maplibre-pbf.html 不传
+            includeBounds: !profile.isDirectory
+        });
+
+        const glyphs = `${hostUrl}/api/fonts/{fontstack}/{range}.pbf`;
         const map = new maplibregl.Map({
             container: 'map',
             attributionControl: false,
+            // 占位样式保留 source / glyphs / sprite，使叠加层在首次 style.load 时即可挂载；
+            // 随后由样式切换器 setStyle 成真正的制图样式（相机与 hash 由 setStyle 保留）
             style: {
                 "version": 8,
                 "name": "Chilo Map",
-                "sprite": `${hostUrl}/static/sprites/${style}/sprite`,
-                "glyphs": `${hostUrl}/api/fonts/{fontstack}/{range}.pbf`,
-                "sources": {
-                    "osm-tiles": {
-                        "scheme": scheme,
-                        "type": "vector",
-                        "tiles": [`${hostUrl}/api/tilesets/${tileName}/{z}/{x}/{y}.${result.format}`],
-                        "bounds": result.bounds,
-                        "minzoom": result.minzoom,
-                        "maxzoom": result.maxzoom,
-                        "attribution":
-                            "<a href='https://github.com/qmjy/Chilo'>github</a> | &copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors"
-                    }
-                },
+                "sprite": `${hostUrl}/static/sprites/${profile.sprite}/sprite`,
+                "glyphs": glyphs,
+                "sources": {"osm-tiles": source},
                 "layers": []
             },
-            center: [110, 30],
-            zoom: 3,
+            center: profile.center,
+            zoom: profile.zoom,
             hash: true
         });
 
-        function addAdminBoundary(color) {
-            map.addSource('China', {
-                type: 'geojson',
-                data: '/static/ChinaProvince.geojson'
-            });
+        /**
+         * 行政边界叠加。
+         * 打包格式沿用原 vector 页的双层发光边界；目录型沿用原 pbf 页的单层 ChinaBounds。
+         * setStyle 会清空自定义 source / layer，所以每个 style.load 都要重新挂载，
+         * 这里逐层做存在性判断保证幂等。
+         */
+        let currentGlow = profile.boundaryColor;
 
-            map.addLayer({
-                id: 'blur-line',
-                type: 'line',
-                source: 'China',
-                paint: {
-                    "line-color": color,
-                    "line-width": 10,
-                    "line-blur": 6  //模糊效果
-                },
-            });
+        function addAdminBoundary(color, layered) {
+            if (!map.getSource('China')) {
+                map.addSource('China', {
+                    type: 'geojson',
+                    data: '/static/ChinaProvince.geojson'
+                });
+            }
 
-            map.addLayer({
-                id: 'white-line',
-                type: 'line',
-                source: 'China',
-                paint: {
-                    "line-color": "white",
-                    "line-width": 2
-                },
-            });
-
-            map.addLayer({
-                id: 'Province',
-                type: 'symbol',
-                source: 'China',
-                layout: {
-                    'text-field': ['get', 'name'],
-                    'text-size': 12,
-                    "text-allow-overlap": false,
-                    "text-offset": [0, 0],
-                    "text-anchor": "center",
-                    "text-justify": "center",
-                    'text-font': ['Arial Unicode MS Regular'],
-                },
-                paint: {
-                    "text-halo-color": "#444444",
-                    "text-halo-width": 1,
-                    "text-color": '#FFFFFF'
-                },
-                visibility: 'visible'
-            });
-        }
-
-        function addLayers() {
-            //https://versatiles.org/overview.html
-            if (result.name === "Shortbread") {
-                const request = new XMLHttpRequest();
-                request.open("get", "/static/styles/VersaTiles.json");
-                request.send(null);
-                request.onload = function () {
-                    if (request.status === 200) {
-                        const layers = JSON.parse(request.responseText);
-                        layers.forEach(function (layer) {
-                            map.addLayer(layer);
-                        })
-                    }
-                    addAdminBoundary("#00263D")
+            if (layered) {
+                if (!map.getLayer('blur-line')) {
+                    map.addLayer({
+                        id: 'blur-line',
+                        type: 'line',
+                        source: 'China',
+                        paint: {
+                            "line-color": color,
+                            "line-width": 10,
+                            "line-blur": 6  //模糊效果
+                        },
+                    });
                 }
-            } else {
-                const request = new XMLHttpRequest();
-                request.open("get", "/static/styles/blue.json");
-                request.send(null);
-                request.onload = function () {
-                    if (request.status === 200) {
-                        const layers = JSON.parse(request.responseText);
-                        layers.forEach(function (layer) {
-                            map.addLayer(layer);
-                        })
-                    }
-                    addAdminBoundary("#70CBFF")
+                if (!map.getLayer('white-line')) {
+                    map.addLayer({
+                        id: 'white-line',
+                        type: 'line',
+                        source: 'China',
+                        paint: {
+                            "line-color": "white",
+                            "line-width": 2
+                        },
+                    });
                 }
+            } else if (!map.getLayer('ChinaBounds')) {
+                map.addLayer({
+                    id: 'ChinaBounds',
+                    type: 'line',
+                    source: 'China',
+                    paint: {
+                        "line-color": "hsl(202, 100%, 72%)",
+                        "line-opacity": 0.5,
+                        "line-width": 3,
+                    },
+                });
+            }
+
+            if (!map.getLayer('Province')) {
+                map.addLayer({
+                    id: 'Province',
+                    type: 'symbol',
+                    source: 'China',
+                    layout: {
+                        'text-field': ['get', 'name'],
+                        'text-size': 12,
+                        "text-allow-overlap": false,
+                        "text-offset": [0, 0],
+                        "text-anchor": "center",
+                        "text-justify": "center",
+                        'text-font': ['Arial Unicode MS Regular'],
+                    },
+                    paint: {
+                        "text-halo-color": "#444444",
+                        "text-halo-width": 1,
+                        "text-color": '#FFFFFF'
+                    },
+                    visibility: 'visible'
+                });
             }
         }
 
-        map.on('load', async () => {
-            let image = await map.loadImage('/static/images/window.png');
-            map.addImage('window', image.data);
+        function applyProvinceVisibility() {
+            if (!map.getLayer('Province')) {
+                return;
+            }
+            map.setLayoutProperty('Province', 'visibility', map.getZoom() > 10 ? 'none' : 'visible');
+        }
 
-            addLayers()
+        /** 原 vector 页会把 window.png 注入样式；图片缓存一次，切换样式后重新 addImage */
+        let windowImage = null;
+        let windowImagePending = false;
+        function ensureWindowImage() {
+            if (windowImage) {
+                if (!map.hasImage('window')) {
+                    map.addImage('window', windowImage);
+                }
+                return;
+            }
+            if (windowImagePending) {
+                return;
+            }
+            windowImagePending = true;
+            map.loadImage('/static/images/window.png')
+                .then(function (image) {
+                    windowImage = image && image.data;
+                    if (windowImage && !map.hasImage('window')) {
+                        map.addImage('window', windowImage);
+                    }
+                })
+                .catch(function (error) {
+                    console.warn('自定义图标加载失败:', error);
+                })
+                .finally(function () {
+                    windowImagePending = false;
+                });
+        }
 
-            if (result.center) {
+        /** 每次 style.load 重建叠加层；glow 随所选样式的明暗主题变化 */
+        function mountOverlays(entry) {
+            if (entry && entry.glow) {
+                currentGlow = entry.glow;
+            }
+            ensureWindowImage();
+            addAdminBoundary(currentGlow, !profile.isDirectory);
+            applyProvinceVisibility();
+        }
+
+        /** 按 tiles.json 的 center 在 2 秒后飞入，兼容数组与字符串两种返回形式 */
+        function flyToMetadataCenter() {
+            const center = TileSource.normalizeCenter(result.center);
+            if (center) {
                 setTimeout(function () {
-                    const center = JSON.parse(result.center);
                     map.flyTo({
                         center: [center[0], center[1]],
                         zoom: center[2],
                         essential: true
                     });
-                }, 2000)
+                }, 2000);
             } else {
-                console.log("no center set!")
+                console.log("no center set!");
             }
+        }
+
+        // 默认样式：目录型沿用内置调试图层；打包型按 schema 用 blue / VersaTiles
+        const defaultStyleId = profile.isDirectory ? 'debug' : (profile.isShortbread ? 'versatiles' : 'blue');
+        ChiloStyleSwitcher.create({
+            map: map,
+            tilesetName: tileName,
+            data: result,
+            profile: profile,
+            source: source,
+            glyphs: glyphs,
+            defaultStyleId: defaultStyleId,
+            onStyleLoad: mountOverlays
+        }).catch(function (error) {
+            // catalog / 字体接口异常时，至少保证页面不是空白
+            console.error('样式切换器初始化失败，回退到内置调试图层:', error);
+            map.setStyle({
+                version: 8,
+                name: 'Chilo Debug',
+                sprite: `${hostUrl}/static/sprites/streets/sprite`,
+                glyphs: glyphs,
+                sources: {'osm-tiles': source},
+                layers: ChiloStyleSwitcher.DEBUG_LAYERS
+            }, {diff: false});
+            mountOverlays(null);
         });
 
-        map.on('zoom', function () {
-            if (map.getZoom() > 10) {
-                map.setLayoutProperty('Province', 'visibility', 'none');
-            } else {
-                map.setLayoutProperty('Province', 'visibility', 'visible');
-            }
+        map.on('load', function () {
+            mountOverlays(null);
+            flyToMetadataCenter();
         });
+
+        map.on('zoom', applyProvinceVisibility);
 
         map.addControl(new maplibregl.NavigationControl())
         map.addControl(new maplibregl.FullscreenControl())
@@ -305,14 +389,10 @@
         coordBtn.addEventListener('click', flyToCoord);
     }
 
-
+    // pathname 天然不含 hash 与 query，兼容 hash:true 生成的 URL
     function getTilesetName() {
-        let url = window.location.href
-        if (url.indexOf("#") > 0) {
-            url = url.split("#")[0];
-        }
-        let strings = url.split("/");
-        return strings[strings.length - 1]
+        const path = window.location.pathname.split('#')[0];
+        return path.substring(path.lastIndexOf('/') + 1);
     }
 
     window.addEventListener("load", function () {
@@ -326,7 +406,7 @@
                 return response.json();
             })
             .then(data => {
-                showMap(tilesetName, 'tms', data, data.name === "Shortbread" ? "versatiles" : "streets");
+                showMap(tilesetName, data, getTileSourceProfile(tilesetName, data));
             })
             .catch(error => {
                 console.error('Error:', error);

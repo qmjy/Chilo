@@ -44,7 +44,10 @@ import java.io.FileReader;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
 
 /**
  * 系统主页
@@ -108,6 +111,11 @@ public class MapServerWebController extends BaseController {
         return "tilesets";
     }
 
+    @GetMapping("/tile-service.html")
+    public String tileService() {
+        return "tile-service";
+    }
+
     /**
      * 提供指定瓦片数据库的地图 Maplibre 预览页面
      *
@@ -154,7 +162,8 @@ public class MapServerWebController extends BaseController {
                 } catch (IOException e) {
                     throw new RuntimeException(e);
                 }
-                return "maplibre-pbf";
+                // 松散 pbf 目录与打包格式共用同一个矢量预览模板，由页面按数据源类型自适应
+                return "maplibre-vector";
             }
         }
         return "error";
@@ -192,7 +201,8 @@ public class MapServerWebController extends BaseController {
                 } catch (IOException e) {
                     throw new RuntimeException(e);
                 }
-                return "openlayers-pbf";
+                // 原目录型瓦片专用模板为空文件，这里统一复用矢量预览页
+                return "openlayers-vector";
             }
         }
         return "error";
@@ -311,6 +321,8 @@ public class MapServerWebController extends BaseController {
         }
         return "styles";
     }
+
+
 
     private List<TilesViewModel> wrapThymeleafModel(File[] files) {
         List<TilesViewModel> dataList = new ArrayList<>();

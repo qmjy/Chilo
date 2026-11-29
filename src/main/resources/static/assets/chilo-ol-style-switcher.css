@@ -1,0 +1,132 @@
+/*
+ * OpenLayers 版样式切换控件
+ * ---------------------------------------------------------------------------
+ * 候选面板 / 卡片 / 署名区复用 chilo-style-switcher.css（.chilo-style-*）。
+ * 本文件补齐 OL 原生控件规范与定位：
+ *   · 触发按钮 29x29、白底、4px 圆角、0 0 0 2px rgba(0,0,0,.1) 外描边，
+ *     图标使用 data-URI SVG，无额外网络请求；
+ *   · 右下角放置，避开 OL 自带的 attribution 控件；
+ *   · 复位 ol.css 的 .ol-control button 规则：它给所有 <button> 设了
+ *     width/height: 1.375em、line-height:.4em、font-weight:bold、
+ *     background-color、outline，会把候选卡片压成小方块。
+ *     因此下面所有选择器都带 `.chilo-ol-style-root button.` 前缀以取得更高特异性。
+ */
+.chilo-ol-style-root.ol-control {
+    position: absolute;
+    right: 8px;
+    bottom: 38px;
+    z-index: 3;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    background: transparent;
+    border-radius: 4px;
+    box-shadow: none;
+}
+
+.chilo-ol-style-root button.chilo-style-toggle,
+.chilo-ol-style-root button.chilo-style-card,
+.chilo-ol-style-root button.chilo-style-icon-btn {
+    display: block;
+    margin: 0;
+    padding: 0;
+    width: auto;
+    height: auto;
+    line-height: normal;
+    font: inherit;
+    font-weight: normal;
+    text-align: left;
+    text-decoration: none;
+    color: inherit;
+    background-color: transparent;
+    border: 0;
+    border-radius: 4px;
+    outline: none;
+    cursor: pointer;
+}
+
+/* 触发按钮：与 maplibregl-ctrl-group button 相同的观感 */
+.chilo-ol-style-root button.chilo-style-toggle {
+    width: 29px;
+    height: 29px;
+    text-align: center;
+    border-radius: 4px;
+    background-color: #fff;
+    box-shadow: 0 0 0 2px rgb(0 0 0 / 10%);
+}
+
+.chilo-ol-style-root button.chilo-style-toggle:hover,
+.chilo-ol-style-root button.chilo-style-toggle:focus,
+.chilo-ol-style-root button.chilo-style-card:hover,
+.chilo-ol-style-root button.chilo-style-card:focus,
+.chilo-ol-style-root button.chilo-style-icon-btn:hover,
+.chilo-ol-style-root button.chilo-style-icon-btn:focus {
+    outline: none;
+    color: inherit;
+    text-decoration: none;
+}
+
+.chilo-ol-style-root button.chilo-style-toggle:hover,
+.chilo-ol-style-root button.chilo-style-toggle[aria-expanded="true"] {
+    background-color: rgb(0 0 0 / 5%);
+}
+
+.chilo-ol-style-root button.chilo-style-toggle:focus-visible {
+    box-shadow: 0 0 0 2px rgb(0 0 0 / 10%), 0 0 2px 2px #0096ff;
+}
+
+.chilo-ol-style-root .chilo-style-toggle-icon {
+    display: block;
+    width: 29px;
+    height: 29px;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 5 4 10.2l10.5 5.2 10.5-5.2z' fill='%23333'/%3E%3Cpath d='m4 14.4 10.5 5.2 10.5-5.2-1.7-.85-8.8 4.35-8.8-4.35z' fill='%23333' opacity='.62'/%3E%3Cpath d='m4 18.8 10.5 5.2 10.5-5.2-1.7-.85-8.8 4.35-8.8-4.35z' fill='%23333' opacity='.62'/%3E%3C/svg%3E");
+}
+
+.chilo-ol-style-root button.chilo-style-toggle[aria-expanded="true"] .chilo-style-toggle-icon {
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 5 4 10.2l10.5 5.2 10.5-5.2z' fill='%230096ff'/%3E%3Cpath d='m4 14.4 10.5 5.2 10.5-5.2-1.7-.85-8.8 4.35-8.8-4.35z' fill='%230096ff' opacity='.62'/%3E%3Cpath d='m4 18.8 10.5 5.2 10.5-5.2-1.7-.85-8.8 4.35-8.8-4.35z' fill='%230096ff' opacity='.62'/%3E%3C/svg%3E");
+}
+
+/* 头部 info / close 小按钮 */
+.chilo-ol-style-root button.chilo-style-icon-btn {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    text-align: center;
+    background-color: transparent;
+    color: #666;
+}
+
+.chilo-ol-style-root button.chilo-style-icon-btn:hover,
+.chilo-ol-style-root button.chilo-style-icon-btn[aria-expanded="true"] {
+    color: #333;
+}
+
+.chilo-ol-style-root button.chilo-style-icon-btn:hover {
+    background-color: rgb(0 0 0 / 5%);
+}
+
+.chilo-ol-style-root button.chilo-style-icon-btn[aria-expanded="true"] {
+    color: #0076cc;
+    background-color: rgb(0 150 255 / 10%);
+}
+
+/* 卡片：宽度由两列 grid 决定，不能被 OL 的默认按钮尺寸覆盖 */
+.chilo-ol-style-root button.chilo-style-card {
+    min-width: 0;
+    border-radius: 4px;
+    background-color: transparent;
+    color: inherit;
+    text-align: left;
+}
+
+/* 面板相对按钮定位；OL 控件本身不再带 padding / 背景 */
+.chilo-ol-style-root .chilo-style-panel {
+    bottom: 39px;
+}
+
+@media (max-width: 420px) {
+    .chilo-ol-style-root.ol-control { bottom: 36px; right: 6px; }
+}

@@ -84,37 +84,13 @@ class MapLibreStyleSwitcherControl {
           }
         }
       }
-      // https://cloud.maptiler.com/maps/
+      // 默认兜底样式：公开的 MapLibre 示例，不需要任何第三方 access token。
+      // 页面（tools.html）会通过构造函数传入自己的样式列表，此处仅作无参调用时的回退。
       // https://github.com/maplibre/demotiles
       MapLibreStyleSwitcherControl.DEFAULT_STYLE = "Demotiles";
       MapLibreStyleSwitcherControl.DEFAULT_STYLES = [
         {
           title: "Demotiles",
           uri: "https://demotiles.maplibre.org/style.json",
-        },
-        {
-          title: "Baisc",
-          uri:
-            "https://api.maptiler.com/maps/basic/style.json?key=" + config.MAPTILER_TOKEN,
-        },
-        {
-          title: "Light",
-          uri:
-            "https://api.maptiler.com/maps/bright/style.json?key=" + config.MAPTILER_TOKEN,
-        },
-        {
-          title: "Outdoors",
-          uri:
-            "https://api.maptiler.com/maps/outdoor/style.json?key=" + config.MAPTILER_TOKEN,
-        },
-        {
-          title: "Satellite Hybrid",
-          uri:
-            "https://api.maptiler.com/maps/hybrid/style.json?key=" + config.MAPTILER_TOKEN,
-        },
-        {
-          title: "Streets",
-          uri:
-            "https://api.maptiler.com/maps/streets/style.json?key=" + config.MAPTILER_TOKEN,
         },
       ];

@@ -1,0 +1,342 @@
+/*
+ * Chilo 地图样式切换控件 —— 视觉规范对齐 MapLibre GL JS 原生控件
+ * ---------------------------------------------------------------------------
+ *  · 触发按钮：29x29、白底、4px 圆角、0 0 0 2px rgba(0,0,0,.1) 外描边，
+ *    hover 5% 灰、focus 蓝色 ring、图标用 data-URI SVG（与 NavigationControl 一致）；
+ *    按钮组复用 .maplibregl-ctrl-group，位置由 map.addControl(..., 'bottom-right') 决定。
+ *  · 候选浮层：卡片式缩略图网格，置于按钮正上方，沿用同一套白底 / 阴影 / 字色。
+ *  · 署名与许可证默认收起，仅通过面板右上角的 info 图标按需展开。
+ */
+.chilo-style-root {
+    position: relative;
+    font: 12px/20px "Helvetica Neue", Arial, Helvetica, "Microsoft YaHei", sans-serif;
+    color: #333;
+}
+
+.chilo-style-group {
+    /* .maplibregl-ctrl-group 提供白底、圆角与外描边 */
+}
+
+.chilo-style-toggle {
+    /* .maplibregl-ctrl-group button 提供 29x29 / hover / focus / disabled 规范 */
+}
+
+.chilo-style-toggle .maplibregl-ctrl-icon {
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 5 4 10.2l10.5 5.2 10.5-5.2z' fill='%23333'/%3E%3Cpath d='m4 14.4 10.5 5.2 10.5-5.2-1.7-.85-8.8 4.35-8.8-4.35z' fill='%23333' opacity='.62'/%3E%3Cpath d='m4 18.8 10.5 5.2 10.5-5.2-1.7-.85-8.8 4.35-8.8-4.35z' fill='%23333' opacity='.62'/%3E%3C/svg%3E");
+}
+
+.chilo-style-toggle[aria-expanded="true"] {
+    background-color: rgb(0 0 0 / 5%);
+}
+
+.chilo-style-toggle[aria-expanded="true"] .maplibregl-ctrl-icon {
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 5 4 10.2l10.5 5.2 10.5-5.2z' fill='%230096ff'/%3E%3Cpath d='m4 14.4 10.5 5.2 10.5-5.2-1.7-.85-8.8 4.35-8.8-4.35z' fill='%230096ff' opacity='.62'/%3E%3Cpath d='m4 18.8 10.5 5.2 10.5-5.2-1.7-.85-8.8 4.35-8.8-4.35z' fill='%230096ff' opacity='.62'/%3E%3C/svg%3E");
+}
+
+.chilo-style-panel {
+    position: absolute;
+    right: 0;
+    bottom: 39px;                 /* 29px 按钮 + 10px 间距 */
+    width: 300px;
+    max-width: calc(100vw - 20px);
+    box-sizing: border-box;
+    padding: 10px;
+    background: #fff;
+    border-radius: 4px;
+    box-shadow: 0 0 0 2px rgb(0 0 0 / 10%), 0 6px 18px rgb(0 0 0 / 18%);
+    z-index: 3;
+    cursor: default;
+    /* 桌面一次显示全部候选；小屏整体收缩，只让卡片网格内部滚动 */
+    max-height: calc(100vh - 60px);
+    display: flex;
+    flex-direction: column;
+}
+
+.chilo-style-panel[hidden],
+.chilo-style-about[hidden] {
+    display: none;
+}
+
+.chilo-style-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    min-width: 0;
+}
+
+.chilo-style-title {
+    font-weight: 600;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.chilo-style-badge {
+    font-size: 10px;
+    line-height: 16px;
+    color: #666;
+    background: rgb(0 0 0 / 5%);
+    border-radius: 3px;
+    padding: 0 5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.chilo-style-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 2px;
+    flex: none;
+}
+
+.chilo-style-icon-btn {
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: #666;
+    cursor: pointer;
+}
+
+.chilo-style-icon-btn svg {
+    width: 14px;
+    height: 14px;
+    display: block;
+}
+
+.chilo-style-icon-btn:hover {
+    background: rgb(0 0 0 / 5%);
+    color: #333;
+}
+
+.chilo-style-icon-btn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 2px 2px #0096ff;
+}
+
+.chilo-style-icon-btn[aria-expanded="true"] {
+    color: #0076cc;
+    background: rgb(0 150 255 / 10%);
+}
+
+.chilo-style-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    padding: 1px;
+}
+
+.chilo-style-sep {
+    grid-column: 1 / -1;
+    font-size: 10px;
+    color: #888;
+    border-top: 1px solid #eee;
+    margin-top: 2px;
+    padding-top: 6px;
+}
+
+.chilo-style-card {
+    display: block;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    color: inherit;
+    font: inherit;
+}
+
+.chilo-style-card:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px #0096ff;
+}
+
+.chilo-style-swatch {
+    position: relative;
+    display: block;
+    height: 56px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: var(--sw-land, #ececec);
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%);
+}
+
+/* 用渐变模拟「水域 + 路网」的微缩地图预览，无需额外图片请求 */
+.chilo-style-swatch::before {
+    content: "";
+    position: absolute;
+    left: -18%;
+    top: -30%;
+    width: 68%;
+    height: 165%;
+    border-radius: 45%;
+    transform: rotate(-16deg);
+    background: var(--sw-water, #d6e4f0);
+}
+
+.chilo-style-swatch::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(74deg, transparent 46%, var(--sw-road, #fff) 46%, var(--sw-road, #fff) 49%, transparent 49%),
+        linear-gradient(-24deg, transparent 63%, var(--sw-road, #fff) 63%, var(--sw-road, #fff) 66%, transparent 66%),
+        linear-gradient(9deg, transparent 29%, var(--sw-road, #fff) 29%, var(--sw-road, #fff) 32%, transparent 32%);
+    opacity: .92;
+}
+
+.chilo-style-card.is-active .chilo-style-swatch {
+    box-shadow: inset 0 0 0 2px #0096ff;
+}
+
+.chilo-style-check {
+    position: absolute;
+    right: 4px;
+    top: 4px;
+    z-index: 1;
+    display: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #0096ff;
+    color: #fff;
+    align-items: center;
+    justify-content: center;
+}
+
+.chilo-style-check svg {
+    width: 10px;
+    height: 10px;
+}
+
+.chilo-style-card.is-active .chilo-style-check {
+    display: flex;
+}
+
+.chilo-style-warn {
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    z-index: 1;
+    display: none;
+    font-size: 11px;
+    line-height: 16px;
+    width: 16px;
+    height: 16px;
+    text-align: center;
+    border-radius: 3px;
+    background: rgb(255 255 255 / 88%);
+    color: #b26a00;
+}
+
+.chilo-style-card.is-incompatible .chilo-style-warn {
+    display: block;
+}
+
+.chilo-style-name {
+    display: block;
+    padding: 3px 2px 0;
+    font-size: 11px;
+    line-height: 16px;
+    color: #333;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.chilo-style-card.is-active .chilo-style-name {
+    color: #0076cc;
+    font-weight: 600;
+}
+
+.chilo-style-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 9px;
+    padding-top: 8px;
+    border-top: 1px solid #eee;
+}
+
+.chilo-style-foot label {
+    flex: none;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    color: #555;
+}
+
+.chilo-style-foot input {
+    vertical-align: -2px;
+    margin: 0 3px 0 0;
+}
+
+.chilo-style-status {
+    font-size: 11px;
+    color: #666;
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.chilo-style-status .chilo-warn {
+    color: #d32f2f;
+}
+
+.chilo-style-about {
+    margin-top: 8px;
+    padding: 8px;
+    border-radius: 4px;
+    background: rgb(0 0 0 / 3.5%);
+    font-size: 11px;
+    line-height: 1.55;
+    color: #555;
+}
+
+.chilo-style-about a {
+    color: #0b6fb8;
+    text-decoration: none;
+}
+
+.chilo-style-about a:hover {
+    text-decoration: underline;
+}
+
+.chilo-style-about-row + .chilo-style-about-row {
+    margin-top: 4px;
+}
+
+.chilo-style-about-label {
+    color: #888;
+}
+
+.chilo-style-head,
+.chilo-style-foot,
+.chilo-style-about {
+    flex: none;
+}
+
+.chilo-style-panel.is-busy .chilo-style-card {
+    pointer-events: none;
+    opacity: .55;
+}
+
+@media (max-width: 420px) {
+    .chilo-style-panel { width: 272px; }
+    .chilo-style-badge { display: none; }
+}

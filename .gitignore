@@ -1,6 +1,9 @@
 target/
 output/
 jniLibs/
-resources/
+# 只忽略工程根目录下的 resources/；src/main/resources 是源码资源，必须纳入版本管理
+/resources/
 .idea/
+.workbuddy/
 chilo.iml
+.playwright-cli/

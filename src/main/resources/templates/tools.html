@@ -25,12 +25,6 @@
     <script src="/static/assets/maplibre-gl-measures/v0.0.16/maplibre-gl-measures.js"></script>
     <script src='/static/assets/maplibre-gl-inspect/v1.7.1/maplibre-gl-inspect.js'></script>
     <link href='/static/assets/maplibre-gl-inspect/v1.7.1/maplibre-gl-inspect.css' rel='stylesheet'/>
-    <script>
-        const config = {
-            MAPTILER_TOKEN: 'YymZPIGfniu7apIvln6X',
-            MAPBOX_TOKEN: 'pk.eyJ1IjoibWFwYm94IiwiYSI6ImNpejY4M29iazA2Z2gycXA4N2pmbDZmangifQ.-g_vE53SD2WrJ6tFX7QHmA',
-        };
-    </script>
     <link href='/static/assets/mapLibre-style-switcher-control/mapLibre-style-switcher-control.css' rel='stylesheet'/>
     <script src='/static/assets/mapLibre-style-switcher-control/mapLibre-style-switcher-control.js'></script>
     <style>
@@ -192,7 +186,7 @@
         let basePath = window.location.protocol + "//" + window.location.host;
 
         maplibreglMap = new maplibregl.Map({
-            container: 'map', // container id
+            container: 'map',
             style: {
                 "version": 8,
                 "name": "Map Offline Server Tools",
@@ -219,26 +213,28 @@
         renderVector(maplibreglMap);
         bindEventShowCenter(maplibreglMap);
 
+        // 全部为公开的 MapLibre 样式，不需要 Mapbox / MapTiler access token。
+        // 切换后由 MapLibre GL JS 直接加载外部样式；本地瓦片预览不受影响。
         const styles = (MapLibreStyleDefinition = [
             {
                 title: "Demotiles",
                 uri: "https://demotiles.maplibre.org/style.json",
             },
             {
-                title: "Basic",
-                uri: "https://api.maptiler.com/maps/streets/style.json?key=" + config.MAPTILER_TOKEN,
+                title: "Bright",
+                uri: "https://tiles.openfreemap.org/styles/bright",
             },
             {
-                title: "Light",
-                uri: "https://api.maptiler.com/maps/bright/style.json?key=" + config.MAPTILER_TOKEN,
+                title: "Positron",
+                uri: "https://tiles.openfreemap.org/styles/positron",
             },
             {
-                title: "Satellite Hybrid",
-                uri: "https://api.maptiler.com/maps/hybrid/style.json?key=" + config.MAPTILER_TOKEN,
+                title: "Liberty",
+                uri: "https://tiles.openfreemap.org/styles/liberty",
             },
             {
-                title: "Outdoors",
-                uri: "https://api.maptiler.com/maps/outdoor/style.json?key=" + config.MAPTILER_TOKEN,
+                title: "Dark",
+                uri: "https://tiles.openfreemap.org/styles/dark",
             },
         ]);
 
