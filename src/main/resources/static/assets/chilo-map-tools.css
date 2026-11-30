@@ -1,0 +1,128 @@
+/*
+ * Chilo 地图工具条样式
+ * 与 /static/assets/chilo-map-tools.js 配套，供矢量 / 栅格预览页共用。
+ * 视觉规范对齐 MapLibre 原生控件：白底、4px 圆角、29px 高度。
+ */
+.chilo-map-tools {
+    display: flex;
+    align-items: stretch;
+    max-width: calc(100vw - 20px);
+    background: #fff;
+    border-radius: 4px;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .1), 0 1px 3px rgba(0, 0, 0, .12);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+    overflow: hidden;
+}
+
+.chilo-map-tools button {
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    color: #333;
+}
+
+.chilo-map-tools button:hover {
+    background: rgba(0, 0, 0, .05);
+}
+
+.chilo-map-tools button:focus-visible {
+    outline: 2px solid #007dbf;
+    outline-offset: -2px;
+}
+
+.chilo-map-tools .chilo-tools-coord {
+    min-width: 150px;
+    height: 29px;
+    padding: 0 10px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-align: center;
+}
+
+.chilo-map-tools .chilo-tools-coord.chilo-tools-copied {
+    color: #ed0644;
+    font-weight: 600;
+}
+
+.chilo-map-tools .chilo-tools-btn {
+    width: 29px;
+    height: 29px;
+    padding: 6px;
+    border-left: 1px solid #e6e6e6;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 29px;
+}
+
+.chilo-map-tools .chilo-tools-btn svg {
+    width: 16px;
+    height: 16px;
+    color: #444;
+}
+
+.chilo-map-tools .chilo-tools-btn.is-active {
+    background: #fcebeb;
+}
+
+.chilo-map-tools .chilo-tools-btn.is-active svg {
+    color: #ed0644;
+}
+
+/* 要素属性检查弹窗 */
+.chilo-inspect-popup {
+    max-height: 280px;
+    overflow: auto;
+    min-width: 200px;
+    font-size: 12px;
+    color: #333;
+}
+
+.chilo-inspect-feature + .chilo-inspect-feature {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #e6e6e6;
+}
+
+.chilo-inspect-title {
+    font-weight: 600;
+    margin-bottom: 4px;
+    word-break: break-all;
+}
+
+.chilo-inspect-title small {
+    display: block;
+    font-weight: 400;
+    font-size: 11px;
+    color: #888;
+}
+
+.chilo-inspect-row {
+    display: flex;
+    gap: 8px;
+    line-height: 1.6;
+}
+
+.chilo-inspect-row span:first-child {
+    flex: 0 0 40%;
+    color: #777;
+    word-break: break-all;
+}
+
+.chilo-inspect-row span:last-child {
+    flex: 1;
+    word-break: break-all;
+}
+
+.chilo-inspect-empty {
+    color: #999;
+}
+
+@media (max-width: 480px) {
+    .chilo-map-tools .chilo-tools-coord {
+        min-width: 118px;
+        padding: 0 6px;
+        font-size: 11px;
+    }
+}

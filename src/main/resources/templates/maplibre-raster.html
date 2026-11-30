@@ -6,7 +6,10 @@
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no">
     <link href="/static/assets/maplibre-gl-js/v5.0.1/maplibre-gl.css" rel="stylesheet">
+    <!-- 地图工具箱（与矢量预览页共用）：中心坐标 / 瓦片网格 / 定位 / 要素检查 -->
+    <link href="/static/assets/chilo-map-tools.css" rel="stylesheet">
     <script src="/static/assets/maplibre-gl-js/v5.0.1/maplibre-gl.js"></script>
+    <script src="/static/assets/chilo-map-tools.js"></script>
     <style>
         body {
             margin: 0;
@@ -286,6 +289,8 @@
 <script type="text/javascript">
     let scheme = "xyz";
     let map, mapData, currentMarker = null;
+    // 地图工具箱句柄；TMS/XYZ 切换会 map.remove() 重建地图，需要先卸载再重挂
+    let mapTools = null;
 
     const coordPanel = document.getElementById('coord-panel');
     const inputCoord = document.getElementById('input-coord');
@@ -421,6 +426,19 @@
         map.addControl(new maplibregl.NavigationControl())
         map.addControl(new maplibregl.FullscreenControl())
         map.addControl(new maplibregl.ScaleControl())
+
+        /*
+         * 地图工具箱（原 /tools.html）：中心坐标实时显示 + 点击复制、瓦片网格、
+         * 地理定位、要素属性检查，与矢量预览页复用 chilo-map-tools.js。
+         * 栅格瓦片本身无可查询要素，但本页叠加的 China / Province 边界与标注
+         * 是 geojson 图层，属性检查对它们仍然有效。
+         * 不搬 tools.html 的在线样式切换控件：它会 setStyle 覆盖本地栅格图层；
+         * 也不搬 MaplibreInspect：同样依赖 setStyle，且旧版插件依赖 MapLibre 内部 API。
+         */
+        if (mapTools) {
+            mapTools.destroy();
+        }
+        mapTools = ChiloMapTools.mount(map);
     }
 
     function getTilesetName() {
@@ -431,6 +449,12 @@
     document.getElementById("scheme").addEventListener("click", function () {
         scheme = (scheme === "tms" ? "xyz" : "tms")
         if (map) {
+            // 先卸载工具条（解绑 move/click、移除 popup 与定位控件），再销毁地图重建，
+            // 避免旧控件残留或事件重复绑定
+            if (mapTools) {
+                mapTools.destroy();
+                mapTools = null;
+            }
             map.remove();
             map = null;
             showMap(getTilesetName(), scheme, mapData);

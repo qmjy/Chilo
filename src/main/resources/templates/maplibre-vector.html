@@ -8,10 +8,13 @@
     <link href="/static/assets/maplibre-gl-js/v5.0.1/maplibre-gl.css" rel="stylesheet">
     <!-- 样式切换控件：视觉规范对齐 MapLibre 原生按钮，右下角图标 + 卡片浮层 -->
     <link id="chilo-style-switcher-css" href="/static/assets/chilo-style-switcher.css" rel="stylesheet">
+    <!-- 地图工具箱（与栅格预览页共用）：中心坐标 / 瓦片网格 / 定位 / 要素检查 -->
+    <link href="/static/assets/chilo-map-tools.css" rel="stylesheet">
     <script src="/static/assets/maplibre-gl-js/v5.0.1/maplibre-gl.js"></script>
     <!-- 与 OpenLayers 预览页共用的 TileJSON 数据源描述 -->
     <script src="/static/assets/chilo-tile-source.js"></script>
     <script src="/static/assets/chilo-style-switcher.js"></script>
+    <script src="/static/assets/chilo-map-tools.js"></script>
     <style>
         body {
             margin: 0;
@@ -333,6 +336,18 @@
         map.addControl(new maplibregl.NavigationControl())
         map.addControl(new maplibregl.FullscreenControl())
         map.addControl(new maplibregl.ScaleControl())
+
+        /*
+         * 地图工具箱（原 /tools.html）：中心坐标实时显示 + 点击复制、瓦片网格、
+         * 地理定位、要素属性检查。与栅格预览页复用 chilo-map-tools.js。
+         * 这里刻意不搬 tools.html 的两个控件：
+         *   - MapLibreStyleSwitcherControl 加载外部在线样式，会 setStyle 覆盖本地瓦片源；
+         *     本页已有 ChiloStyleSwitcher 负责「本地瓦片 + 多种制图样式」切换。
+         *   - MaplibreInspect 进入检查模式时也 setStyle，会与样式切换器互相覆盖；
+         *     共享模块改用不改动 style 的 queryRenderedFeatures 弹窗查看要素属性。
+         * 因此工具条只做地图级控件，不参与样式管理，setStyle 后无需重新挂载。
+         */
+        ChiloMapTools.mount(map);
 
         const coordPanel = document.getElementById('coord-panel');
         map.getContainer().appendChild(coordPanel);
