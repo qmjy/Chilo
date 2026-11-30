@@ -54,6 +54,12 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 .addResourceLocations("classpath:/static/")
                 //用户上传的静态资源
                 .addResourceLocations("file:" + Paths.get(appConfig.getDataPath(), "assets") + File.separator);
+
+        // 站点图标放在 classpath 根目录（src/main/resources/favicon.ico），
+        // 由于静态资源只映射了 /static/**，这里单独把 /favicon.ico 指过去，
+        // 让显式 <link rel="icon"> 和浏览器默认的图标请求都能命中。
+        registry.addResourceHandler("/favicon.ico")
+                .addResourceLocations("classpath:/");
     }
 
 
