@@ -20,6 +20,9 @@
  *     负数 y。因此 OL 侧不把 bounds 写进 source，改用 layer.setExtent() 限流。
  *   · legacy full build 的 ol.js 未导出 TileState 枚举，由 chilo-olms-shim.js 补齐。
  *
+ * catalog.json 只登记真实样式；'auto' 由 ChiloStyleSwitcher.resolveStyleId()
+ * 统一解析成当前数据源的默认样式，历史 localStorage 值仍可正常读取。
+ *
  * 依赖：ol 9.x、ol-mapbox-style(可选)、ChiloTileSource、ChiloStyleSwitcher。
  */
 (function (global, factory) {
@@ -198,7 +201,7 @@
 
         var catalog, resolver, schema, entries, activeEntry = null, busy = false;
         var showAll = readStore(SHOW_ALL_KEY) === '1';
-        var selectedId = 'auto';
+        var selectedId = null;
         var aboutOpen = false;
         var lastInfoEntry = null;
         var pluginAvailable = !!(olms && typeof olms.apply === 'function');
@@ -212,13 +215,6 @@
                 if (entries[i].id === id) return entries[i];
             }
             return null;
-        }
-
-        function effective(entry) {
-            if (entry && entry.id === 'auto') {
-                return find(options.defaultStyleId) || find('debug') || entry;
-            }
-            return entry;
         }
 
         function isCompatible(entry) {
@@ -374,7 +370,7 @@
 
         function renderAbout(entry) {
             if (!ui.about) return;
-            var eff = entry && entry.id === 'auto' ? effective(entry) : entry;
+            var eff = entry;
             var rows = [
                 '<div class="chilo-style-about-row"><span class="chilo-style-about-label">当前样式：</span>' +
                 escapeHtml(eff ? eff.label : '—') + '</div>',
@@ -425,26 +421,27 @@
         function apply(id) {
             if (busy) return Promise.resolve(null);
             setBusy(true);
-            var entry = find(id) || find('auto') || entries[0];
-            var eff = effective(entry);
-            return rawFor(eff)
+            var resolved = adapter.resolveStyleId(id, entries, options.defaultStyleId);
+            var entry = find(resolved) || find(adapter.DEBUG_ID) || entries[0];
+            return rawFor(entry)
                 .then(function (raw) {
-                    var style = adapt(raw, eff);
-                    activeEntry = Object.assign({}, eff, {chosenId: entry.id});
-                    return render(style, eff);
+                    var style = adapt(raw, entry);
+                    activeEntry = Object.assign({}, entry, {chosenId: entry.id});
+                    return render(style, entry);
                 })
                 .then(function () {
                     writeStore(STORAGE_PREFIX + options.tilesetName, entry.id);
                     selectedId = entry.id;
                     renderCards();
-                    updateInfo(eff, null);
-                    return eff;
+                    updateInfo(entry, null);
+                    return entry;
                 })
                 .catch(function (error) {
                     console.warn('[ChiloOlStyleSwitcher] 样式加载失败，回退到调试图层:', error);
-                    if (entry.id !== 'debug') {
+                    // catalog 中确实存在兜底条目才重试，避免 debug 缺失时递归
+                    if (entry.id !== adapter.DEBUG_ID && find(adapter.DEBUG_ID)) {
                         setBusy(false);
-                        return apply('debug');
+                        return apply(adapter.DEBUG_ID);
                     }
                     updateInfo(null, '样式加载失败');
                     return null;
@@ -517,7 +514,7 @@
                 writeStore(SHOW_ALL_KEY, showAll ? '1' : '0');
                 if (!showAll && activeEntry && !isCompatible(activeEntry)) {
                     renderCards();
-                    apply('auto');
+                    apply(adapter.AUTO_ID);
                     return;
                 }
                 renderCards();
@@ -542,15 +539,18 @@
             .then(function (fonts) {
                 resolver = adapter.buildFontResolver(fonts);
                 map.addControl(new ol.control.Control({element: buildUiElement()}));
-                renderCards();
 
                 var saved = readStore(STORAGE_PREFIX + options.tilesetName);
+                selectedId = adapter.resolveStyleId(saved || adapter.AUTO_ID,
+                    entries, options.defaultStyleId);
+                renderCards();
+
                 if (saved && find(saved) && !isCompatible(find(saved)) && !showAll) {
                     showAll = true;
                     if (ui.showAll) ui.showAll.checked = true;
                     renderCards();
                 }
-                return apply(saved || 'auto');
+                return apply(saved || adapter.AUTO_ID);
             })
             .then(function () {
                 return {

@@ -29,6 +29,10 @@
  *  7. 控件 UI 遵循 MapLibre 原生按钮规范（29x29 按钮组、白底外描边、data-URI
  *     SVG 图标），挂载在 bottom-right：默认只有一个图层图标，点击后在按钮上方展开
  *     卡片式缩略图面板；署名 / 来源 / LICENSE 默认收起，由 info 图标按需展开。
+ *  8. catalog.json 只登记「真实样式」：原先的 auto 卡片永远解析成 blue /
+ *     versatiles / debug 之一，与另一张卡片渲染结果完全相同，已移除。
+ *     'auto' 降级为控件内的历史 localStorage 别名，由 resolveStyleId() 解析到
+ *     当前数据源的默认样式；内置调试图层仍作为加载失败时的兜底。
  *
  * 依赖：MapLibre GL JS >= 5，fetch，localStorage（不可用时自动降级）。
  * 可在 Node 中 require 本文件做纯逻辑单测（不触碰 DOM 的部分）。
@@ -54,6 +58,9 @@
     var DEFAULT_FONT = 'Arial Unicode MS Regular';
     var STORAGE_PREFIX = 'chilo.style.';
     var SHOW_ALL_KEY = STORAGE_PREFIX + 'showAll';
+    var DEBUG_ID = 'debug';
+    // 'auto' 不再是 catalog 条目，只用于兼容历史 localStorage 值与内部「回到默认」调用
+    var AUTO_ID = 'auto';
     // factory 与外层 IIFE 不共享作用域，这里单独取一次宿主全局对象
     var host = typeof globalThis !== 'undefined' ? globalThis : {};
 
@@ -86,6 +93,27 @@
 
     function clone(value) {
         return value === undefined ? value : JSON.parse(JSON.stringify(value));
+    }
+
+    /**
+     * 把样式 id 归一为 catalog 中确实存在的条目 id（纯函数，可在 Node 中单测）。
+     *   - 有效 id           -> 原样返回
+     *   - 'auto' / 空 / 失效的历史 id -> 当前数据源的默认样式
+     *   - 默认样式不存在    -> 内置调试图层 -> 第一条样式
+     * 两个切换器（MapLibre / OpenLayers）共用，避免各自的兜底逻辑出现分歧。
+     */
+    function resolveStyleId(id, entries, defaultStyleId) {
+        var list = Array.isArray(entries) ? entries : [];
+        function has(candidate) {
+            for (var i = 0; i < list.length; i++) {
+                if (list[i] && list[i].id === candidate) return true;
+            }
+            return false;
+        }
+        if (id && id !== AUTO_ID && has(id)) return id;
+        if (has(defaultStyleId)) return defaultStyleId;
+        if (has(DEBUG_ID)) return DEBUG_ID;
+        return list.length ? list[0].id : null;
     }
 
     /**
@@ -289,7 +317,7 @@
      *   data           {Object}         tiles.json 响应
      *   profile        {Object}         getTileSourceProfile 的结果（scheme/format/...）
      *   source         {Object}         本地 vector source 定义
-     *   defaultStyleId {string}         'auto' 实际指向的样式 id
+     *   defaultStyleId {string}         首屏默认样式 id（由页面按数据源 schema 计算）
      *   onStyleLoad    {Function}       每次 style.load 触发，用于重建自定义叠加层
      *   glyphs         {string}         可选，默认 /api/fonts/{fontstack}/{range}.pbf
      * @returns {Promise<Object>} {apply, getActiveStyle, getCatalog, getSchema}
@@ -298,7 +326,7 @@
         var map = options.map;
         var catalog, resolver, schema, entries, activeEntry = null, busy = false;
         var showAll = readStore(SHOW_ALL_KEY) === '1';
-        var selectedId = 'auto';
+        var selectedId = null;
         var aboutOpen = false;
         var lastInfoEntry = null;
         var ui = {};
@@ -313,13 +341,6 @@
                 if (entries[i].id === id) return entries[i];
             }
             return null;
-        }
-
-        function effective(entry) {
-            if (entry && entry.id === 'auto') {
-                return find(options.defaultStyleId) || find('debug') || entry;
-            }
-            return entry;
         }
 
         function isCompatible(entry) {
@@ -428,7 +449,7 @@
                 // 收起列表时若当前样式不兼容，回到默认样式，避免选中态与实际渲染不一致
                 if (!showAll && activeEntry && !isCompatible(activeEntry)) {
                     renderCards();
-                    apply('auto');
+                    apply(AUTO_ID);
                     return;
                 }
                 renderCards();
@@ -506,7 +527,7 @@
         /** 署名 / 来源 / 许可证：只在用户点击 info 图标后渲染，默认完全不展示。 */
         function renderAbout(entry) {
             if (!ui.about) return;
-            var eff = entry && entry.id === 'auto' ? effective(entry) : entry;
+            var eff = entry;
             var credit = eff && eff.credit ? eff.credit : 'Chilo 内置';
             var rows = [
                 '<div class="chilo-style-about-row"><span class="chilo-style-about-label">当前样式：</span>' +
@@ -560,29 +581,30 @@
         function apply(id) {
             if (busy) return Promise.resolve(null);
             setBusy(true);
-            var entry = find(id) || find('auto') || entries[0];
-            var eff = effective(entry);
-            return rawFor(eff)
+            var resolved = resolveStyleId(id, entries, options.defaultStyleId);
+            var entry = find(resolved) || find(DEBUG_ID) || entries[0];
+            return rawFor(entry)
                 .then(function (raw) {
                     var style = adaptStyle(raw, {
                         source: options.source,
-                        sprite: spriteUrl(eff),
+                        sprite: spriteUrl(entry),
                         glyphs: options.glyphs || DEFAULT_GLYPHS,
                         resolve: resolver.resolve
                     });
-                    activeEntry = Object.assign({}, eff, {chosenId: entry.id});
+                    activeEntry = Object.assign({}, entry, {chosenId: entry.id});
                     map.setStyle(style, {diff: false});
                     writeStore(STORAGE_PREFIX + options.tilesetName, entry.id);
                     selectedId = entry.id;
                     renderCards();
-                    updateInfo(eff, null);
-                    return eff;
+                    updateInfo(entry, null);
+                    return entry;
                 })
                 .catch(function (error) {
                     console.warn('[ChiloStyleSwitcher] 样式加载失败，回退到调试图层:', error);
-                    if (entry.id !== 'debug') {
+                    // catalog 中确实存在兜底条目才重试，避免 debug 缺失时递归
+                    if (entry.id !== DEBUG_ID && find(DEBUG_ID)) {
                         setBusy(false);
-                        return apply('debug');
+                        return apply(DEBUG_ID);
                     }
                     updateInfo(null, '样式加载失败');
                     return null;
@@ -610,16 +632,18 @@
                 if (ui.root && ui.root.parentElement) {
                     ui.root.parentElement.style.zIndex = '3';
                 }
+                var saved = readStore(STORAGE_PREFIX + options.tilesetName);
+                // 'auto' / 失效的历史 id 统一解析成真实条目，首屏即高亮实际生效的样式卡片
+                selectedId = resolveStyleId(saved || AUTO_ID, entries, options.defaultStyleId);
                 renderCards();
 
-                var saved = readStore(STORAGE_PREFIX + options.tilesetName);
                 if (saved && find(saved) && !isCompatible(find(saved)) && !showAll) {
                     // 之前选过不兼容样式：自动展开列表，避免选中卡片无法显示
                     showAll = true;
                     if (ui.showAll) ui.showAll.checked = true;
                     renderCards();
                 }
-                return apply(saved || 'auto');
+                return apply(saved || AUTO_ID);
             })
             .then(function () {
                 return {
@@ -635,7 +659,10 @@
 
     return {
         SOURCE_ID: SOURCE_ID,
+        DEBUG_ID: DEBUG_ID,
+        AUTO_ID: AUTO_ID,
         DEBUG_LAYERS: DEBUG_LAYERS,
+        resolveStyleId: resolveStyleId,
         detectSchema: detectSchema,
         buildFontResolver: buildFontResolver,
         normalizeFontValue: normalizeFontValue,

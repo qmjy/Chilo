@@ -7,17 +7,8 @@
   "notice": "OpenMapTiles 系列样式要求标注 OpenMapTiles.org 与 OpenStreetMap 贡献者，并保留各自 LICENSE.md 的版权声明。署名与来源信息默认收起，用户点击样式面板右上角的 info 图标后展开展示；LICENSE 文本随工程本地分发，可离线查看。",
   "styles": [
     {
-      "id": "auto",
-      "label": "默认（按数据源自动）",
-      "schema": "any",
-      "builtin": "auto",
-      "theme": "auto",
-      "credit": "Chilo 内置",
-      "swatch": {"land": "linear-gradient(135deg,#f7f7f5 0 48%,#123a5c 48% 100%)", "water": "#d6e4f0", "road": "#ffffff"}
-    },
-    {
       "id": "blue",
-      "label": "Chilo Blue（工程默认）",
+      "label": "Chilo Blue",
       "schema": "openmaptiles",
       "file": "blue.json",
       "sprite": "streets",
@@ -39,7 +30,7 @@
     },
     {
       "id": "debug",
-      "label": "调试图层（内置）",
+      "label": "内置调试图层（兜底）",
       "schema": "any",
       "builtin": "debug",
       "sprite": "streets",
