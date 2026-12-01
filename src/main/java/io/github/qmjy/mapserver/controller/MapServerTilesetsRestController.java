@@ -216,9 +216,9 @@ public class MapServerTilesetsRestController {
      * @param y       地图的y 轴瓦片坐标
      * @return pbf 格式的瓦片数据
      */
-    @GetMapping(value = "/{tileset}/{z}/{x}/{y}.pbf", produces = "application/x-protobuf")
+    @GetMapping(value = "/{tileset}/{z}/{x}/{y}.{ext:pbf|mvt}", produces = "application/x-protobuf")
     @ResponseBody
-    @Operation(summary = "获取PBF 格式瓦片数据", description = "获取PBF格式瓦片数据。")
+    @Operation(summary = "获取PBF/MVT 格式瓦片数据", description = "获取PBF或MVT格式瓦片数据。")
     public ResponseEntity<ByteArrayResource> loadPbfTile(@PathVariable @Parameter(description = "待查询的瓦片数据源或文件夹名字，例如：Chengdu.mbtiles") String tileset,
                                                          @PathVariable @Parameter(description = "待查询的底图瓦片层级zoom_level") int z,
                                                          @PathVariable @Parameter(description = "待查询的底图瓦片坐标x") int x,
@@ -275,27 +275,41 @@ public class MapServerTilesetsRestController {
     private Optional<byte[]> getPbfOfMvtBytes(String tileset, int z, int x, int y) {
         if (tileset.endsWith(AppConfig.FILE_EXTENSION_NAME_MBTILES)) {
             return getBytesFromSqlite(tileset, z, x, y, null);
-        } else {
-            if (!tileset.contains(".")) {
-                Optional<File> safeFileOpt = FileUtils.getInstance(appConfig).getSafeFileOfPbfFile(tileset, String.valueOf(z), String.valueOf(x), String.valueOf(y));
-                if (safeFileOpt.isPresent()) {
-                    File file = safeFileOpt.get();
-                    if (file.exists()) {
-                        try {
-                            AbstractTile tileModel = mapServerDataCenter.getTilesMap().get(tileset);
-                            byte[] value = FileCopyUtils.copyToByteArray(file);
-                            if (tileModel.isGzip()) {
-                                return Optional.of(IOUtils.unGzip(value));
-                            }
-                            return Optional.of(value);
-                        } catch (IOException e) {
-                            logger.error("Load pbf file failed!");
+        }
+
+        // vtpk 的瓦片也是 MVT/PBF，按打包格式从 zip 中读取，使列表页展示的 URI 能路由到 vtpk 数据源。
+        if (tileset.endsWith(AppConfig.FILE_EXTENSION_NAME_VTPK)) {
+            return getBytesFromVtpk(tileset, z, x, y);
+        }
+
+        if (!tileset.contains(".")) {
+            Optional<File> safeFileOpt = FileUtils.getInstance(appConfig).getSafeFileOfPbfFile(tileset, String.valueOf(z), String.valueOf(x), String.valueOf(y));
+            if (safeFileOpt.isPresent()) {
+                File file = safeFileOpt.get();
+                if (file.exists()) {
+                    try {
+                        AbstractTile tileModel = mapServerDataCenter.getTilesMap().get(tileset);
+                        byte[] value = FileCopyUtils.copyToByteArray(file);
+                        if (tileModel.isGzip()) {
+                            return Optional.of(IOUtils.unGzip(value));
                         }
+                        return Optional.of(value);
+                    } catch (IOException e) {
+                        logger.error("Load pbf file failed!");
                     }
                 }
             }
-            return Optional.empty();
         }
+        return Optional.empty();
+    }
+
+    private Optional<byte[]> getBytesFromVtpk(String tileset, int z, int x, int y) {
+        AbstractTile tileModel = mapServerDataCenter.getTilesMap().get(tileset);
+        if (tileModel instanceof VectorTileOfTpk vtpk) {
+            byte[] tileData = vtpk.getTile(z, x, y);
+            return (tileData == null || tileData.length == 0) ? Optional.empty() : Optional.of(tileData);
+        }
+        return Optional.empty();
     }
 
     /**

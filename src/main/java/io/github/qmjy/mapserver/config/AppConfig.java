@@ -47,6 +47,10 @@ public class AppConfig {
     public static final String FILE_EXTENSION_NAME_SHP = ".shp";
     public static final String FILE_EXTENSION_NAME_PBF = ".pbf";
     public static final String FILE_EXTENSION_NAME_MVT = ".mvt";
+    /**
+     * 矢量瓦片（MVT）对外提供服务时的瓦片扩展名，用于 TileJSON 的 format 字段及瓦片 URI 拼接。
+     */
+    public static final String TILE_FORMAT_PBF = "pbf";
     public static final String FILE_EXTENSION_NAME_OSM_PBF = ".osm.pbf";
     public static final String FILE_EXTENSION_NAME_JSON = ".json";
     public static final String FILE_EXTENSION_NAME_GEOJSON = ".geojson";
