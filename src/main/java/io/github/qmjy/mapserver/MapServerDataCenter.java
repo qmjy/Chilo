@@ -40,6 +40,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -68,7 +69,7 @@ public class MapServerDataCenter {
      * 字体文件模型
      */
     @Getter
-    private final Map<String, FontsFileModel> fontsMap = new HashMap<>();
+    private final Map<String, FontsFileModel> fontsMap = new ConcurrentHashMap<>();
 
     /**
      * 行政区划数据。key:行政级别、value:区划对象列表

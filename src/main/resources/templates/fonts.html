@@ -18,98 +18,875 @@
 <html lang="zh-Hans-CN">
 <head>
     <meta charset="UTF-8">
-    <title>字体文件列表</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>字体资源 - 青罗地图 Chilo Map</title>
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
-    <link rel="stylesheet" type="text/css" href="/static/css/page-background.css">
     <link rel="stylesheet" type="text/css" href="/static/css/style.css">
+    <link rel="stylesheet" type="text/css" href="/static/css/page-background.css">
+    <style>
+        :root {
+            --brand: #0e6f79;
+            --brand-dark: #0a545d;
+            --brand-soft: #e6f3f4;
+            --ink: #1d2b32;
+            --muted: #5f737c;
+            --line: #dbe5e8;
+            --surface: rgba(255, 255, 255, .93);
+            --ok: #16794a;
+            --ok-soft: #e7f5ed;
+            --warn: #9a5b0b;
+            --warn-soft: #fff4e2;
+            --err: #b3261e;
+            --err-soft: #fdecea;
+            --code-bg: #f3f7f8;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 0 0 48px;
+            color: var(--ink);
+            font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+            font-size: 15px;
+            line-height: 1.65;
+            background-color: #f4f8f9;
+        }
+
+        .wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+
+        .page-header {
+            background: linear-gradient(120deg, #0a545d 0%, #12818a 65%, #2b9aa0 100%);
+            color: #fff;
+            padding: 28px 0 30px;
+            margin-bottom: 26px;
+            box-shadow: 0 2px 12px rgba(10, 84, 93, .18);
+        }
+        .page-header .brand { font-size: 13px; letter-spacing: .12em; opacity: .85; }
+        .page-header h1 { margin: 6px 0 8px; font-size: 28px; font-weight: 650; }
+        .page-header p { margin: 0; font-size: 14px; opacity: .9; max-width: 780px; }
+        .page-header a { color: #fff; }
+        .page-header .home-link {
+            display: inline-block; margin-top: 14px; padding: 5px 14px;
+            border: 1px solid rgba(255, 255, 255, .55); border-radius: 999px;
+            text-decoration: none; font-size: 13px;
+        }
+        .page-header .home-link:hover { background: rgba(255, 255, 255, .16); }
+
+        section { margin-bottom: 26px; }
+        h2 { font-size: 20px; margin: 0 0 14px; display: flex; align-items: center; gap: 10px; }
+        h2 .num {
+            display: inline-flex; align-items: center; justify-content: center;
+            width: 26px; height: 26px; border-radius: 8px;
+            background: var(--brand); color: #fff; font-size: 14px; font-weight: 600;
+        }
+        h3 { font-size: 15px; margin: 0 0 8px; }
+        p { margin: 0 0 10px; }
+
+        .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+        .card {
+            background: var(--surface); border: 1px solid var(--line);
+            border-radius: 14px; padding: 20px 22px;
+            box-shadow: 0 4px 18px rgba(19, 65, 74, .06);
+        }
+        .card h3 { color: var(--brand-dark); font-size: 16px; margin-bottom: 10px; }
+        .card ul, .card ol { margin: 0 0 12px; padding-left: 20px; }
+        .card li { margin-bottom: 7px; }
+        .card code, pre, .mono {
+            font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+            font-size: 12.5px;
+        }
+        .card code {
+            background: var(--code-bg); border: 1px solid var(--line);
+            border-radius: 5px; padding: 1px 5px; word-break: break-all;
+        }
+        pre {
+            background: var(--code-bg); border: 1px solid var(--line); border-left: 3px solid var(--brand);
+            border-radius: 8px; padding: 12px 14px; margin: 0 0 12px;
+            overflow-x: auto; line-height: 1.55; color: #26414a;
+        }
+        .link-list { list-style: none; padding: 0 !important; }
+        .link-list li { margin-bottom: 10px; }
+        .link-list a {
+            color: var(--brand-dark); font-weight: 600; text-decoration: none;
+            border-bottom: 1px solid rgba(14, 111, 121, .35);
+        }
+        .link-list a:hover { color: #14a0a8; }
+        .link-list .desc { display: block; color: var(--muted); font-size: 13px; }
+        .tip {
+            background: var(--warn-soft); border-left: 3px solid #e2a33c; color: #70450c;
+            padding: 10px 12px; border-radius: 6px; font-size: 13px;
+        }
+        .notice { color: var(--muted); font-size: 13px; }
+
+        .toolbar {
+            display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px;
+        }
+        .stats { display: flex; flex-wrap: wrap; gap: 8px; margin-right: auto; }
+        .stat {
+            background: var(--surface); border: 1px solid var(--line); border-radius: 9px;
+            padding: 6px 12px; font-size: 13px; color: var(--muted);
+        }
+        .stat b { color: var(--brand-dark); font-size: 16px; margin-right: 3px; }
+        .btn {
+            border: 1px solid var(--brand); background: #fff; color: var(--brand-dark);
+            border-radius: 8px; padding: 7px 14px; font-size: 13px; cursor: pointer;
+            font-family: inherit; white-space: nowrap;
+        }
+        .btn:hover { background: var(--brand-soft); }
+        .btn.primary { background: var(--brand); color: #fff; border-color: var(--brand); font-weight: 600; }
+        .btn.primary:hover { background: var(--brand-dark); }
+        .btn:disabled { opacity: .5; cursor: not-allowed; }
+        .btn.mini { padding: 4px 9px; font-size: 12px; border-radius: 6px; }
+        input[type="text"], input[type="search"] {
+            border: 1px solid var(--line); border-radius: 8px; padding: 7px 11px;
+            font-size: 14px; font-family: inherit; color: var(--ink); background: #fff; min-width: 0;
+        }
+        input[type="text"]:focus, input[type="search"]:focus { outline: 2px solid rgba(14, 111, 121, .25); border-color: var(--brand); }
+
+        .table-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--line); background: #fff; }
+        table { width: 100%; border-collapse: collapse; min-width: 760px; }
+        th { background: #eaf3f4; text-align: left; font-size: 13px; color: #365660; padding: 11px 14px; white-space: nowrap; }
+        td { padding: 11px 14px; border-top: 1px solid var(--line); font-size: 13px; vertical-align: middle; }
+        tbody tr:hover { background: rgba(230, 243, 244, .5); }
+        .font-name { font-weight: 600; color: var(--ink); word-break: break-word; }
+        .font-name button {
+            background: none; border: none; color: inherit; padding: 0; cursor: pointer;
+            font: inherit; font-weight: 600; text-align: left;
+        }
+        .font-name button:hover { color: var(--brand); text-decoration: underline; }
+        .sub { display: block; color: var(--muted); font-size: 12px; font-weight: 400; margin-top: 2px; }
+        .badge {
+            display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600;
+            white-space: nowrap;
+        }
+        .badge.builtin { background: #eaf0f8; color: #345780; border: 1px solid #ccdcee; }
+        .badge.datapath { background: var(--brand-soft); color: var(--brand-dark); border: 1px solid #b9dedd; }
+        .url-cell { color: #345660; word-break: break-all; }
+        .ops { white-space: nowrap; }
+        .ops .btn + .btn { margin-left: 5px; }
+        .check-result { display: block; font-size: 12px; margin-top: 4px; color: var(--muted); }
+        .check-result.ok { color: var(--ok); }
+        .check-result.fail { color: var(--err); }
+        .empty, .state-banner {
+            background: var(--surface); border: 1px dashed var(--line); border-radius: 12px;
+            padding: 22px; color: var(--muted); font-size: 14px;
+        }
+        .state-banner { margin-bottom: 12px; border-style: solid; }
+        .state-banner.warn { background: var(--warn-soft); border-color: #efcf9a; color: #70450c; }
+
+        .upload-layout { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(280px, 1fr); gap: 16px; }
+        .dropzone {
+            background: var(--surface); border: 2px dashed #a8cdd0; border-radius: 14px;
+            padding: 26px 20px; text-align: center; cursor: pointer; transition: all .18s ease;
+            min-height: 210px; display: flex; flex-direction: column; justify-content: center; align-items: center;
+        }
+        .dropzone:hover, .dropzone.dragover { border-color: var(--brand); background: var(--brand-soft); }
+        .dropzone:focus-visible { outline: 3px solid rgba(14, 111, 121, .3); }
+        .dz-icon { font-size: 34px; color: var(--brand); line-height: 1; margin-bottom: 10px; }
+        .dropzone strong { display: block; margin-bottom: 6px; }
+        .dropzone .hint { color: var(--muted); font-size: 13px; }
+        .file-chip {
+            display: none; margin-top: 12px; background: #fff; border: 1px solid var(--line);
+            border-radius: 8px; padding: 7px 12px; font-size: 13px; max-width: 100%; word-break: break-all;
+        }
+        .file-chip.show { display: inline-block; }
+        .form-panel {
+            background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px;
+        }
+        .field { margin-bottom: 14px; }
+        .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+        .field input[type="text"] { width: 100%; }
+        .field .help { color: var(--muted); font-size: 12px; margin-top: 5px; }
+        .checkbox { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+        .checkbox input { width: 16px; height: 16px; accent-color: var(--brand); }
+        .progress { height: 7px; background: #e8eff0; border-radius: 999px; overflow: hidden; margin: 12px 0 8px; display: none; }
+        .progress.show { display: block; }
+        .progress > div { height: 100%; width: 0; background: var(--brand); transition: width .2s ease; }
+        .message { font-size: 13px; min-height: 20px; color: var(--muted); }
+        .message.ok { color: var(--ok); }
+        .message.err { color: var(--err); }
+        .checklist { list-style: none; padding: 0; margin: 12px 0 0; font-size: 13px; }
+        .checklist li { padding: 5px 0; display: flex; gap: 8px; align-items: flex-start; }
+        .mark { font-weight: 700; flex: 0 0 16px; }
+        .checklist li.ok .mark { color: var(--ok); }
+        .checklist li.fail .mark { color: var(--err); }
+        .checklist li.info .mark { color: var(--brand); }
+        .checklist .detail { display: block; color: var(--muted); font-size: 12px; word-break: break-all; }
+        .requirements { margin-top: 16px; }
+        .requirements .card ul { margin-bottom: 0; }
+        footer { text-align: center; color: var(--muted); font-size: 12px; padding-top: 10px; }
+
+        @media (max-width: 860px) {
+            .upload-layout { grid-template-columns: 1fr; }
+        }
+        @media (max-width: 640px) {
+            body { font-size: 14px; }
+            .wrap { padding: 0 12px; }
+            .page-header { padding: 22px 0 24px; }
+            .page-header h1 { font-size: 22px; }
+            .card { padding: 16px; }
+            .toolbar { flex-direction: column; align-items: stretch; }
+            .stats { margin-right: 0; }
+            .btn { width: 100%; }
+            .ops .btn { width: auto; }
+            input[type="search"] { width: 100%; }
+            .location-col { display: none; }
+        }
+    </style>
 </head>
 <body>
-<h1>字体文件列表</h1>
-<hr>
-
-<table id="fontTable" cellspacing="10" style="display:none">
-    <thead>
-        <tr>
-            <th>名称</th>
-            <th>调用URL</th>
-        </tr>
-    </thead>
-    <tbody id="fonts">
-    </tbody>
-</table>
-
-<div id="error" style="display:none" class="notice">未检测到样式文件目录，则请检查服务器启动参数：“--dataPath=xxx”,且文件结构如下:
-    <pre>
-    data
-    │
-    ├─fonts
-    │  └─Arial Regular
-    │         0-255.pbf
-    │         15616-15871.pbf
-    │         15872-16127.pbf
-    │
-    ├─sprites
-    │  └─streets
-    │          sprite.json
-    │          sprite.png
-    │          sprite@2x.json
-    │          sprite@2x.png
-    │
-    ├─styles
-    │      world.json
-    │
-    └─tilesets
-            Beijing.mbtiles
-            Hongkong.mbtiles
-</pre>
+<div class="page-header">
+    <div class="wrap">
+        <div class="brand">青罗地图 · CHILO MAP SERVER</div>
+        <h1>字体资源 / Glyph Fonts</h1>
+        <p>面向 MapLibre GL / Mapbox GL 前端渲染的 SDF 字形（glyph PBF）服务：查看字体规范与开源来源、管理当前服务的字体库、上传新的字体包。</p>
+        <a class="home-link" href="/">← 返回服务首页</a>
+    </div>
 </div>
-</body>
+
+<div class="wrap">
+    <!-- 1. 字体规范与开源地址 -->
+    <section id="spec">
+        <h2><span class="num">1</span>字体规范与开源资源</h2>
+        <div class="card-grid">
+            <div class="card">
+                <h3>MapLibre / Mapbox GL 字形字体规范</h3>
+                <ul>
+                    <li>前端地图并不直接加载 <code>.ttf</code> / <code>.otf</code>，而是加载由 fontnik 生成的<strong> protobuf 编码 SDF 字形 PBF</strong>，每个文件对应 256 个 Unicode 码位。</li>
+                    <li>目录名即字体名，必须与样式中 <code>text-font</code> 完全一致（区分大小写，可含空格，例如 <code>Open Sans Regular</code>）。</li>
+                    <li>文件名必须是 <code>{start}-{end}.pbf</code>：<code>start</code> 为 256 的整数倍，<code>end = start + 255</code>，最大为 <code>65280-65535.pbf</code>。</li>
+                    <li>请求地址模板固定为 <code>/api/fonts/{fontstack}/{range}.pbf</code>，SDK 会按显示文本自动请求所需 range；<code>{fontstack}</code> 由 <code>text-font</code> 数组逗号拼接而成。</li>
+                    <li>字体来源：发行包内置 <code>classpath:/static/fonts/</code>，用户上传 <code>--dataPath/assets/fonts/</code>（兼容旧版 <code>--dataPath/fonts/</code>）；同名时数据目录优先。</li>
+                </ul>
+                <h3>dataPath 目录结构</h3>
+                <pre>data/
+└─assets/
+   └─fonts/
+      └─Noto Sans CJK SC Regular/
+          0-255.pbf
+          256-511.pbf
+          ...
+          65280-65535.pbf</pre>
+                <h3>style.json 配置示例</h3>
+                <pre id="styleExample">{
+  "glyphs": "/api/fonts/{fontstack}/{range}.pbf",
+  "layers": [{
+    "type": "symbol",
+    "layout": {
+      "text-font": ["Open Sans Regular"],
+      "text-field": ["get", "name"]
+    }
+  }]
+}</pre>
+                <button class="btn" id="copyStyle" type="button">复制完整 glyphs 配置</button>
+                <p class="notice" style="margin-top:10px">规范文档：
+                    <a href="https://maplibre.org/maplibre-style-spec/glyphs/" target="_blank" rel="noopener">MapLibre Style Spec · Glyphs</a>
+                    · <a href="https://github.com/maplibre/maplibre-native/blob/b1232a79ddb6ce73eb022034cd69ed6ea1989397/misc/proto/glyphs.proto" target="_blank" rel="noopener">glyphs.proto 结构定义</a>
+                </p>
+            </div>
+            <div class="card">
+                <h3>可获取的开源字体地址</h3>
+                <ul class="link-list">
+                    <li>
+                        <a href="https://github.com/openmaptiles/fonts/tree/gh-pages" target="_blank" rel="noopener">OpenMapTiles Fonts · 现成 PBF 字体包</a>
+                        <span class="desc">gh-pages 分支提供各字体的目录及同名 .zip，含 Klokantech Noto Sans（含 CJK）、Open Sans、Metropolis、Roboto、Nunito 等，下载后可直接在本页上传。</span>
+                    </li>
+                    <li>
+                        <a href="https://github.com/openmaptiles/fonts" target="_blank" rel="noopener">OpenMapTiles Fonts · 源码与生成脚本</a>
+                        <span class="desc">内置各字体的 TTF/OTF 源文件与 generate.js，<code>node generate.js</code> 可批量生成 _output 下的 PBF；字体多为 OFL / Apache 授权。</span>
+                    </li>
+                    <li>
+                        <a href="https://github.com/mapbox/node-fontnik" target="_blank" rel="noopener">Mapbox node-fontnik · 字形生成工具</a>
+                        <span class="desc">把自有 TTF/OTF 转换成 protobuf 编码的 SDF glyph PBF（load / range 命令）。</span>
+                    </li>
+                    <li>
+                        <a href="https://github.com/notofonts/noto-cjk" target="_blank" rel="noopener">Noto Sans CJK · 中文开源字体源</a>
+                        <span class="desc">SIL OFL 授权的中日韩字形源文件，需经 fontnik 转换后才能作为地图字形使用。</span>
+                    </li>
+                    <li>
+                        <a href="https://docs.mapbox.com/mapbox-gl-js/style-spec/glyphs/" target="_blank" rel="noopener">Mapbox GL JS · glyphs 属性文档</a>
+                        <span class="desc">字体栈与 range 请求行为的官方说明。</span>
+                    </li>
+                </ul>
+                <p class="tip">字体授权由各自仓库提供，商用前请核对 LICENSE；上传即表示你已获得相应字体的分发授权。系统内置的字体仅供本地调试使用。</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- 2. 当前字体库列表 -->
+    <section id="library">
+        <h2><span class="num">2</span>当前系统可用字体库</h2>
+        <div class="toolbar">
+            <div class="stats" id="stats">
+                <span class="stat"><b id="statTotal">-</b>个字体库</span>
+                <span class="stat"><b id="statBuiltin">-</b>发行包内置</span>
+                <span class="stat"><b id="statDatapath">-</b>数据目录</span>
+            </div>
+            <input type="search" id="filter" placeholder="按字体名称筛选…" aria-label="按字体名称筛选">
+            <button class="btn" id="reload" type="button">刷新列表</button>
+        </div>
+        <div id="pathBanner" class="state-banner" style="display:none"></div>
+        <div class="table-wrap" id="tableWrap" style="display:none">
+            <table>
+                <thead>
+                <tr>
+                    <th>字体库名称</th>
+                    <th>来源</th>
+                    <th>PBF 文件数</th>
+                    <th>体积</th>
+                    <th>调用 URL（glyphs）</th>
+                    <th>操作</th>
+                </tr>
+                </thead>
+                <tbody id="fontRows"></tbody>
+            </table>
+        </div>
+        <div class="empty" id="emptyState" style="display:none">
+            <strong>未检测到可用字体库。</strong>
+            <p class="notice" style="margin-top:8px">请确认服务启动参数 <code>--dataPath=xxx</code> 已在 <code>assets/fonts</code> 下放置字体目录，或直接在下方上传字体包。目录结构见第 1 节。</p>
+            <pre>data/assets/fonts/
+└─Open Sans Regular/
+    0-255.pbf
+    256-511.pbf</pre>
+        </div>
+        <p class="notice" style="margin-top:10px">点击字体名称可将其填入下方“字体名称”输入框，便于向该字体库追加单个 .pbf；“验证”按钮会真实请求 <code>0-255.pbf</code> 检查服务可用性。</p>
+    </section>
+
+    <!-- 3. 上传 -->
+    <section id="uploadSection">
+        <h2><span class="num">3</span>上传字体库文件</h2>
+        <div class="upload-layout">
+            <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择或拖入字体文件">
+                <div class="dz-icon">⇪</div>
+                <strong>点击选择，或将文件拖放到此处</strong>
+                <span class="hint">支持 .zip 字体包（推荐）与单个 .pbf 字形文件</span>
+                <span class="file-chip mono" id="pickedFile"></span>
+                <input type="file" id="fileInput" accept=".zip,.pbf" hidden>
+            </div>
+            <div class="form-panel">
+                <div class="field">
+                    <label for="fontName">字体名称（可选）</label>
+                    <input type="text" id="fontName" maxlength="100" placeholder="例如：Noto Sans CJK SC Regular">
+                    <div class="help">留空时按压缩包内的目录名 / zip 文件名推导；上传单个 .pbf 或使用根目录直接放 pbf 的压缩包时必填。</div>
+                </div>
+                <label class="checkbox"><input type="checkbox" id="overwrite"> 覆盖已存在的同名 range 文件（默认跳过）</label>
+                <button class="btn primary" id="uploadBtn" type="button" disabled>校验通过后上传</button>
+                <div class="progress" id="progress"><div id="progressBar"></div></div>
+                <div class="message" id="uploadMessage">尚未选择文件。</div>
+                <ul class="checklist" id="checklist"></ul>
+            </div>
+        </div>
+
+        <div class="requirements">
+            <div class="card">
+                <h3>上传区域的文件格式要求与检验规则</h3>
+                <ul>
+                    <li><strong>文件类型</strong>：仅接受 <code>.zip</code> 与 <code>.pbf</code>；<code>.ttf</code> / <code>.otf</code> / <code>.woff</code> 不是地图字形，需先用 fontnik 转换（见第 1 节开源工具）。</li>
+                    <li><strong>压缩包结构</strong>：推荐 <code>字体名/0-255.pbf</code>；也支持 <code>fonts/字体名/0-255.pbf</code>、一个包内多个字体目录，以及根目录直接放 pbf（此时须填写字体名称）。LICENSE / README 等非 PBF 文件会被忽略。</li>
+                    <li><strong>命名检验</strong>：每个 pbf 必须是 <code>{start}-{end}.pbf</code>，start 为 256 整数倍、end = start + 255、end ≤ 65535；压缩包内含非法路径（<code>..</code>、绝对路径）会被拒绝。</li>
+                    <li><strong>字体名检验</strong>：1–100 字符，不能包含路径分隔符及 <code>: * ? " &lt; &gt; |</code>，不能以 <code>.</code> 开头；点击字体列表中的名称可快速填入。</li>
+                    <li><strong>大小限制</strong>：单文件 ≤ <span id="limitUpload">256 MB</span>，单个 pbf ≤ <span id="limitPbf">16 MB</span>，解压累计 ≤ <span id="limitExpanded">512 MB</span>，压缩包条目 ≤ <span id="limitEntries">4096</span>。</li>
+                    <li><strong>写入位置</strong>：<code>--dataPath/assets/fonts/&lt;字体名&gt;/</code>，上传后立即注册，无需重启；同名 range 默认跳过，可勾选覆盖。</li>
+                    <li><strong>双重校验</strong>：本页在上传前即时检验（含读取 zip 目录清单），服务端再次执行同样的严格校验，任何一项不通过都不会写入磁盘。</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <footer>Chilo Map · 字形字体服务 · /api/fonts/{fontstack}/{range}.pbf</footer>
+</div>
+
 <script>
-    function showFonts(result){
-        if(result.length > 0 ){
-            const element = document.getElementById('error');
-            element.style.display = 'none';
+    "use strict";
 
-            const fontTable = document.getElementById('fontTable');
-            fontTable.style.display = 'block';
+    const $ = (id) => document.getElementById(id);
+    const state = { items: [], limits: null, file: null, valid: false, busy: false };
 
-            const table = document.getElementById('fonts');
-            for (let key in result) {
-                const tr = document.createElement('tr');
+    /* ---------------- 通用工具 ---------------- */
 
-                const td1 = document.createElement('td');
-                td1.textContent = result[key]
-                tr.appendChild(td1);
+    function humanSize(bytes) {
+        if (typeof bytes !== 'number' || bytes < 0) return '-';
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / 1024 / 1024).toFixed(1) + ' MB';
+    }
 
-                const td2 = document.createElement('td');
-                td2.textContent = "/api/fonts/"+ result[key] + "/{range}.pbf";
-                tr.appendChild(td2);
+    function glyphTemplate() {
+        return location.origin + '/api/fonts/{fontstack}/{range}.pbf';
+    }
 
-                table.appendChild(tr);
+    async function copyText(text) {
+        try {
+            if (navigator.clipboard && window.isSecureContext) {
+                await navigator.clipboard.writeText(text);
+                return true;
             }
-        }else{
-            const element = document.getElementById('error');
-            element.style.display = 'block';
+        } catch (e) { /* 回退到 execCommand */ }
+        const input = document.createElement('textarea');
+        input.value = text;
+        input.style.position = 'fixed';
+        input.style.opacity = '0';
+        document.body.appendChild(input);
+        input.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        document.body.removeChild(input);
+        return ok;
+    }
 
-            const fontTable = document.getElementById('fontTable');
-            fontTable.style.display = 'none';
+    function flashButton(btn, text) {
+        const original = btn.textContent;
+        btn.textContent = text;
+        setTimeout(() => { btn.textContent = original; }, 1600);
+    }
+
+    /* ---------------- 2. 字体库列表 ---------------- */
+
+    async function loadCatalog() {
+        $('reload').disabled = true;
+        try {
+            const response = await fetch('/api/fonts/catalog', { cache: 'no-store' });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const json = await response.json();
+            if (json.code !== 0) throw new Error(json.msg || '接口返回异常');
+            state.items = json.data.items || [];
+            state.limits = json.data.limits || null;
+            renderCatalog(json.data);
+        } catch (error) {
+            $('pathBanner').style.display = 'block';
+            $('pathBanner').className = 'state-banner warn';
+            $('pathBanner').textContent = '字体清单接口不可用：' + error.message + '。请确认服务已正常启动。';
+            $('tableWrap').style.display = 'none';
+            $('emptyState').style.display = 'block';
+        } finally {
+            $('reload').disabled = false;
         }
     }
 
-    window.addEventListener("load", function () {
-        fetch('/api/fonts')
-            .then(response => {
-            if (!response.ok) {
-                throw new Error(`HTTP error! status: ${response.status}`);
+    function renderCatalog(data) {
+        $('statTotal').textContent = state.items.length;
+        $('statBuiltin').textContent = data.builtinCount;
+        $('statDatapath').textContent = data.datapathCount;
+
+        const banner = $('pathBanner');
+        if (!data.dataPathConfigured) {
+            banner.style.display = 'block';
+            banner.className = 'state-banner warn';
+            banner.textContent = '服务未配置 --dataPath：当前仅能展示发行包内置字体，上传功能不可用。请使用启动参数 --dataPath=xxx 指定数据目录。';
+        } else {
+            banner.style.display = 'block';
+            banner.className = 'state-banner';
+            banner.textContent = '数据目录：' + data.dataPath + ' ｜ 字体上传目录：' + data.fontRoot + ' ｜ glyphs 地址模板：' + glyphTemplate();
+        }
+
+        if (state.limits) {
+            $('limitUpload').textContent = humanSize(state.limits.maxUploadFileBytes);
+            $('limitPbf').textContent = humanSize(state.limits.maxSinglePbfBytes);
+            $('limitExpanded').textContent = humanSize(state.limits.maxExpandedBytes);
+            $('limitEntries').textContent = state.limits.maxZipEntries;
+        }
+
+        renderRows();
+    }
+
+    function renderRows() {
+        const keyword = ($('filter').value || '').trim().toLowerCase();
+        const rows = $('fontRows');
+        rows.replaceChildren();
+        const matched = state.items.filter(item => !keyword || String(item.name).toLowerCase().includes(keyword));
+        matched.forEach(item => {
+            const tr = document.createElement('tr');
+
+            const tdName = document.createElement('td');
+            tdName.className = 'font-name';
+            const nameBtn = document.createElement('button');
+            nameBtn.type = 'button';
+            nameBtn.textContent = item.name;
+            nameBtn.title = '点击填入上传表单的字体名称';
+            nameBtn.addEventListener('click', () => {
+                $('fontName').value = item.name;
+                $('uploadSection').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                validateSelection();
+            });
+            tdName.appendChild(nameBtn);
+            if (item.shadowed) {
+                const sub = document.createElement('span');
+                sub.className = 'sub';
+                sub.textContent = item.source === 'datapath' ? '同名覆盖内置字体' : '已被数据目录同名覆盖';
+                tdName.appendChild(sub);
             }
-            return response.json();
-        })
-            .then(data => {
-            showFonts(data);
-        })
-            .catch(error => {
-            console.error('Error:', error);
+            tr.appendChild(tdName);
+
+            const tdSource = document.createElement('td');
+            const badge = document.createElement('span');
+            const isBuiltin = item.source === 'built-in';
+            badge.className = 'badge ' + (isBuiltin ? 'builtin' : 'datapath');
+            badge.textContent = isBuiltin ? '发行包内置' : '数据目录';
+            tdSource.appendChild(badge);
+            const location = document.createElement('span');
+            location.className = 'sub mono location-col';
+            location.textContent = item.location;
+            tdSource.appendChild(location);
+            tr.appendChild(tdSource);
+
+            const tdCount = document.createElement('td');
+            tdCount.textContent = item.pbfCount;
+            tr.appendChild(tdCount);
+
+            const tdSize = document.createElement('td');
+            tdSize.textContent = humanSize(item.sizeBytes);
+            tr.appendChild(tdSize);
+
+            const tdUrl = document.createElement('td');
+            tdUrl.className = 'url-cell mono';
+            tdUrl.textContent = item.glyphUrl;
+            tr.appendChild(tdUrl);
+
+            const tdOps = document.createElement('td');
+            tdOps.className = 'ops';
+            const copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'btn mini';
+            copyBtn.textContent = '复制';
+            copyBtn.addEventListener('click', async () => {
+                const ok = await copyText(glyphTemplate());
+                flashButton(copyBtn, ok ? '已复制' : '复制失败');
+            });
+            const verifyBtn = document.createElement('button');
+            verifyBtn.type = 'button';
+            verifyBtn.className = 'btn mini';
+            verifyBtn.textContent = '验证';
+            const result = document.createElement('span');
+            result.className = 'check-result';
+            verifyBtn.addEventListener('click', async () => {
+                result.className = 'check-result';
+                result.textContent = '请求中…';
+                try {
+                    const response = await fetch(item.sampleUrl, { cache: 'no-store' });
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    const buffer = await response.arrayBuffer();
+                    result.className = 'check-result ok';
+                    result.textContent = '可用：0-255.pbf，' + humanSize(buffer.byteLength);
+                } catch (error) {
+                    result.className = 'check-result fail';
+                    result.textContent = '不可用：' + error.message;
+                }
+            });
+            tdOps.append(copyBtn, verifyBtn, result);
+            tr.appendChild(tdOps);
+
+            rows.appendChild(tr);
         });
+
+        $('tableWrap').style.display = matched.length ? 'block' : 'none';
+        $('emptyState').style.display = matched.length ? 'none' : 'block';
+        $('emptyState').querySelector('strong').textContent = state.items.length
+            ? '没有匹配“' + keyword + '”的字体库。' : '未检测到可用字体库。';
+    }
+
+    /* ---------------- 3. 上传前校验 ---------------- */
+
+    function validRangeName(name) {
+        const m = /^(\d{1,5})-(\d{1,5})\.pbf$/.exec(name);
+        if (!m) return false;
+        const start = Number(m[1]), end = Number(m[2]);
+        return start % 256 === 0 && end === start + 255 && end <= 65535;
+    }
+
+    function validFontName(name) {
+        if (!name || name.length > 100) return false;
+        if (name.startsWith('.') || name.includes('..') || name.endsWith('.') || name.endsWith(' ')) return false;
+        if (/[/\\:*?"<>|]/.test(name)) return false;
+        if (/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(\.|$)/i.test(name)) return false;
+        // eslint-disable-next-line no-control-regex
+        return !/[\x00-\x1f\x7f]/.test(name);
+    }
+
+    function decodeZipName(bytes) {
+        try {
+            const utf8 = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+            return utf8;
+        } catch (e) {
+            try { return new TextDecoder('gb18030').decode(bytes); } catch (e2) { return ''; }
+        }
+    }
+
+    /** 读取 ZIP 中央目录，返回压缩包内文件名清单（不解压数据，用于前端预检）。 */
+    async function inspectZip(file) {
+        if (file.size < 22) return { supported: false, reason: '文件过小，不是合法的 ZIP' };
+        const tailLength = Math.min(file.size, 65557 + 22);
+        const tail = await file.slice(Math.max(0, file.size - tailLength)).arrayBuffer();
+        const tailView = new DataView(tail);
+        let eocd = -1;
+        for (let i = tail.byteLength - 22; i >= 0; i--) {
+            if (tailView.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+        }
+        if (eocd < 0) return { supported: false, reason: '未找到 ZIP 结束记录，可能是损坏或 ZIP64 压缩包' };
+        const entryCount = tailView.getUint16(eocd + 10, true);
+        const cdSize = tailView.getUint32(eocd + 12, true);
+        const cdOffset = tailView.getUint32(eocd + 16, true);
+        if (cdOffset === 0xffffffff || cdSize === 0xffffffff || cdOffset + cdSize > file.size || cdSize > 8 * 1024 * 1024) {
+            return { supported: false, reason: 'ZIP64 / 超大目录，交由服务端校验' };
+        }
+        const cd = await file.slice(cdOffset, cdOffset + cdSize).arrayBuffer();
+        const view = new DataView(cd);
+        const names = [];
+        let p = 0;
+        while (p + 46 <= cd.byteLength && view.getUint32(p, true) === 0x02014b50 && names.length < 6000) {
+            const nameLength = view.getUint16(p + 28, true);
+            const extraLength = view.getUint16(p + 30, true);
+            const commentLength = view.getUint16(p + 32, true);
+            const rawName = decodeZipName(new Uint8Array(cd, p + 46, nameLength));
+            const isDir = rawName.endsWith('/');
+            names.push({ name: rawName, isDir: isDir });
+            p += 46 + nameLength + extraLength + commentLength;
+        }
+        return { supported: true, entryCount: entryCount, names: names };
+    }
+
+    function renderChecklist(checks) {
+        const list = $('checklist');
+        list.replaceChildren();
+        checks.forEach(check => {
+            const li = document.createElement('li');
+            li.className = check.ok === null ? 'info' : (check.ok ? 'ok' : 'fail');
+            const mark = document.createElement('span');
+            mark.className = 'mark';
+            mark.textContent = check.ok === null ? '•' : (check.ok ? '✓' : '✗');
+            const body = document.createElement('span');
+            body.textContent = check.label;
+            if (check.detail) {
+                const detail = document.createElement('span');
+                detail.className = 'detail mono';
+                detail.textContent = check.detail;
+                body.appendChild(detail);
+            }
+            li.append(mark, body);
+            list.appendChild(li);
+        });
+    }
+
+    function setMessage(text, kind) {
+        const el = $('uploadMessage');
+        el.textContent = text;
+        el.className = 'message' + (kind ? ' ' + kind : '');
+    }
+
+    async function validateSelection() {
+        const checks = [];
+        const file = state.file;
+        const fontName = $('fontName').value.trim();
+        let ok = true;
+
+        if (!file) {
+            state.valid = false;
+            $('uploadBtn').disabled = true;
+            renderChecklist([{ ok: null, label: '请先选择 .zip 或 .pbf 文件' }]);
+            setMessage('尚未选择文件。', '');
+            return;
+        }
+
+        const lower = file.name.toLowerCase();
+        const isZip = lower.endsWith('.zip');
+        const isPbf = lower.endsWith('.pbf');
+        checks.push({
+            ok: isZip || isPbf,
+            label: isZip || isPbf ? '文件类型：' + (isZip ? '.zip 字体包' : '.pbf 字形文件')
+                : '文件类型不支持，仅接受 .zip / .pbf（ttf/otf/woff 需先转换）'
+        });
+        if (!isZip && !isPbf) ok = false;
+
+        const limits = state.limits || {
+            maxUploadFileBytes: 256 * 1024 * 1024, maxSinglePbfBytes: 16 * 1024 * 1024,
+            maxExpandedBytes: 512 * 1024 * 1024, maxZipEntries: 4096
+        };
+        const sizeOk = file.size > 0 && file.size <= limits.maxUploadFileBytes;
+        checks.push({
+            ok: sizeOk,
+            label: sizeOk ? '文件大小：' + humanSize(file.size) + '（未超过 ' + humanSize(limits.maxUploadFileBytes) + '）'
+                : '文件大小不符合要求（≤ ' + humanSize(limits.maxUploadFileBytes) + ' 且不能为空）'
+        });
+        if (!sizeOk) ok = false;
+
+        if (fontName) {
+            const nameOk = validFontName(fontName);
+            checks.push({ ok: nameOk, label: nameOk ? '字体名称：' + fontName : '字体名称不合法（不能含路径分隔符或 : * ? " < > | 等字符）' });
+            if (!nameOk) ok = false;
+        }
+
+        if (isPbf) {
+            const rangeOk = validRangeName(file.name);
+            checks.push({
+                ok: rangeOk,
+                label: rangeOk ? '字形区间命名：' + file.name : '文件名不符合 256 码位区间规范（应形如 0-255.pbf）'
+            });
+            if (!rangeOk) ok = false;
+            const needName = !!fontName;
+            checks.push({ ok: needName, label: needName ? '单个 .pbf 已指定目标字体库' : '上传单个 .pbf 时必须填写字体名称' });
+            if (!needName) ok = false;
+        }
+
+        if (isZip) {
+            const zip = await inspectZip(file);
+            if (!zip.supported) {
+                checks.push({ ok: null, label: '压缩包目录预检跳过：' + zip.reason + '（服务端仍会严格校验）' });
+            } else {
+                const pbfEntries = zip.names.filter(n => !n.isDir && n.name.toLowerCase().endsWith('.pbf'));
+                const otherEntries = zip.names.filter(n => !n.isDir && !n.name.toLowerCase().endsWith('.pbf'));
+                const entryOk = zip.names.length <= limits.maxZipEntries;
+                checks.push({
+                    ok: entryOk,
+                    label: entryOk ? '压缩包条目：' + zip.names.length + ' 项（上限 ' + limits.maxZipEntries + '）'
+                        : '压缩包条目超过 ' + limits.maxZipEntries + ' 项'
+                });
+                if (!entryOk) ok = false;
+
+                const hasPbf = pbfEntries.length > 0;
+                checks.push({ ok: hasPbf, label: hasPbf ? '检测到 ' + pbfEntries.length + ' 个 .pbf 字形文件' : '压缩包内未检测到 .pbf 字形文件' });
+                if (!hasPbf) ok = false;
+
+                const unsafe = zip.names.filter(n => n.name.startsWith('/') || n.name.split('/').includes('..'));
+                checks.push({ ok: unsafe.length === 0, label: unsafe.length === 0 ? '路径安全：无绝对路径 / .. 穿越' : '压缩包包含非法路径：' + unsafe[0].name });
+                if (unsafe.length) ok = false;
+
+                const invalid = pbfEntries.filter(n => !validRangeName(n.name.substring(n.name.lastIndexOf('/') + 1)));
+                checks.push({
+                    ok: invalid.length === 0,
+                    label: invalid.length === 0 ? '字形区间命名：全部符合 {start}-{end}.pbf' : '发现 ' + invalid.length + ' 个不合规字形文件名',
+                    detail: invalid.length ? invalid.slice(0, 3).map(n => n.name).join('、') : ''
+                });
+                if (invalid.length) ok = false;
+
+                const folders = new Set(pbfEntries.map(n => {
+                    const parts = n.name.split('/');
+                    return parts.length >= 2 ? parts[parts.length - 2] : '(压缩包根目录)';
+                }));
+                checks.push({ ok: null, label: '识别到字体目录：' + Array.from(folders).slice(0, 6).join('、') + (folders.size > 6 ? ' 等' : '') });
+
+                const rootPbf = pbfEntries.some(n => !n.name.includes('/'));
+                if (!fontName && rootPbf && !zip.names.some(n => n.name.includes('/') && n.name.toLowerCase().endsWith('.pbf'))) {
+                    const fallback = file.name.replace(/\.zip$/i, '').trim();
+                    checks.push({
+                        ok: validFontName(fallback),
+                        label: validFontName(fallback) ? '未填字体名称，将使用 zip 文件名「' + fallback + '」作为字体名'
+                            : 'zip 文件名不能作为合法字体名，请填写字体名称',
+                        detail: '如需自定义字体库名称，请在左侧输入'
+                    });
+                    if (!validFontName(fallback)) ok = false;
+                }
+                if (otherEntries.length) {
+                    checks.push({ ok: null, label: '将忽略 ' + otherEntries.length + ' 个非 PBF 文件（LICENSE / README / ttf 等）' });
+                }
+            }
+        }
+
+        state.valid = ok;
+        $('uploadBtn').disabled = !ok || state.busy;
+        renderChecklist(checks);
+        setMessage(ok ? '校验通过，可以上传。服务端会再次执行严格校验。' : '校验未通过，请按下方提示调整后重试。', ok ? '' : 'err');
+    }
+
+    function setPickedFile(file) {
+        state.file = file || null;
+        const chip = $('pickedFile');
+        if (file) {
+            chip.textContent = file.name + ' · ' + humanSize(file.size);
+            chip.classList.add('show');
+        } else {
+            chip.textContent = '';
+            chip.classList.remove('show');
+            $('fileInput').value = '';
+        }
+        validateSelection();
+    }
+
+    /* ---------------- 3. 执行上传 ---------------- */
+
+    function uploadFile() {
+        if (!state.file || !state.valid || state.busy) return;
+        state.busy = true;
+        $('uploadBtn').disabled = true;
+        $('progress').classList.add('show');
+        $('progressBar').style.width = '0%';
+        setMessage('正在上传并校验…', '');
+
+        const form = new FormData();
+        form.append('file', state.file, state.file.name);
+        form.append('fontName', $('fontName').value.trim());
+        form.append('overwrite', $('overwrite').checked ? 'true' : 'false');
+
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/fonts/upload');
+        xhr.upload.onprogress = (event) => {
+            if (event.lengthComputable) {
+                $('progressBar').style.width = Math.round(event.loaded / event.total * 100) + '%';
+            }
+        };
+        xhr.onload = () => {
+            let json;
+            try { json = JSON.parse(xhr.responseText); } catch (e) { json = null; }
+            if (xhr.status === 200 && json && json.code === 0) {
+                const d = json.data || {};
+                const names = (d.fontNames || []).join('、');
+                // 先清空选择（内部会重置提示），再写入成功消息，避免结果被覆盖
+                setPickedFile(null);
+                setMessage('上传成功：' + (names || '字体库') + ' ｜ 写入 ' + (d.written || 0)
+                    + ' 个、覆盖 ' + (d.overwritten || 0) + ' 个、跳过 ' + (d.skipped || 0)
+                    + ' 个、忽略 ' + (d.ignored || 0) + ' 个非字形文件。列表已刷新。', 'ok');
+                $('progressBar').style.width = '100%';
+                loadCatalog();
+            } else {
+                const msg = json && json.msg ? json.msg : ('HTTP ' + xhr.status + '：' + (xhr.responseText || '上传失败').substring(0, 160));
+                setMessage('上传失败：' + msg, 'err');
+            }
+            state.busy = false;
+            $('uploadBtn').disabled = !state.valid;
+            setTimeout(() => $('progress').classList.remove('show'), 1200);
+        };
+        xhr.onerror = () => {
+            setMessage('上传失败：网络错误或服务不可达。', 'err');
+            state.busy = false;
+            $('uploadBtn').disabled = !state.valid;
+            setTimeout(() => $('progress').classList.remove('show'), 1200);
+        };
+        xhr.send(form);
+    }
+
+    /* ---------------- 事件绑定 ---------------- */
+
+    $('dropzone').addEventListener('click', () => $('fileInput').click());
+    $('dropzone').addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); $('fileInput').click(); }
+    });
+    $('fileInput').addEventListener('change', (event) => setPickedFile(event.target.files[0] || null));
+    ['dragenter', 'dragover'].forEach(type => $('dropzone').addEventListener(type, (event) => {
+        event.preventDefault();
+        $('dropzone').classList.add('dragover');
+    }));
+    ['dragleave', 'drop'].forEach(type => $('dropzone').addEventListener(type, (event) => {
+        event.preventDefault();
+        $('dropzone').classList.remove('dragover');
+    }));
+    $('dropzone').addEventListener('drop', (event) => {
+        const dropped = event.dataTransfer && event.dataTransfer.files[0];
+        if (dropped) setPickedFile(dropped);
+    });
+    $('fontName').addEventListener('input', validateSelection);
+    $('filter').addEventListener('input', renderRows);
+    $('reload').addEventListener('click', loadCatalog);
+    $('uploadBtn').addEventListener('click', uploadFile);
+    $('copyStyle').addEventListener('click', async () => {
+        const config = '"glyphs": "' + glyphTemplate() + '"';
+        const ok = await copyText(config);
+        flashButton($('copyStyle'), ok ? '已复制配置' : '复制失败');
+    });
+
+    window.addEventListener('load', () => {
+        $('styleExample').textContent = '{\n  "glyphs": "' + glyphTemplate() + '",\n  "layers": [{\n    "type": "symbol",\n    "layout": {\n      "text-font": ["Open Sans Regular"],\n      "text-field": ["get", "name"]\n    }\n  }]\n}';
+        loadCatalog();
+        validateSelection();
     });
 </script>
+</body>
 </html>

@@ -1,10 +1,6 @@
 target/
 output/
 jniLibs/
-# 只忽略工程根目录下的 resources/；src/main/resources 是源码资源，必须纳入版本管理
-/resources/
-# 构建时由根目录 logo.png 复制生成，不纳入版本管理
-/src/main/resources/static/logo.png
 .idea/
 .workbuddy/
 chilo.iml

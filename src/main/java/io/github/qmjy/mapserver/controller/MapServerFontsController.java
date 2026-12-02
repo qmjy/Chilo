@@ -19,6 +19,9 @@ package io.github.qmjy.mapserver.controller;
 import io.github.qmjy.mapserver.MapServerDataCenter;
 import io.github.qmjy.mapserver.config.AppConfig;
 import io.github.qmjy.mapserver.model.FontsFileModel;
+import io.github.qmjy.mapserver.service.FontLibraryService;
+import io.github.qmjy.mapserver.util.ResponseMapUtil;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.apache.commons.io.IOUtils;
 import org.slf4j.Logger;
@@ -30,11 +33,13 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.FileCopyUtils;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -47,22 +52,67 @@ import java.util.Set;
 public class MapServerFontsController {
     private final Logger logger = LoggerFactory.getLogger(MapServerFontsController.class);
     private final MapServerDataCenter mapServerDataCenter;
+    private final FontLibraryService fontLibraryService;
 
 
-    public MapServerFontsController(MapServerDataCenter dataCenter) {
+    public MapServerFontsController(MapServerDataCenter dataCenter, FontLibraryService fontLibraryService) {
         this.mapServerDataCenter = dataCenter;
+        this.fontLibraryService = fontLibraryService;
     }
 
     /**
-     * 获取字体文件列表
+     * 获取字体文件列表（发行包内置 + dataPath 字体库）
      *
      * @return 字体名称列表
      */
     @GetMapping(value = "", produces = "application/json")
     @ResponseBody
+    @Operation(summary = "列出全部可用字体名称")
     public ResponseEntity<Object> listFonts() {
-        Set<String> strings = mapServerDataCenter.getFontsMap().keySet();
+        Set<String> strings = fontLibraryService.listFontNames();
         return ResponseEntity.ok(strings);
+    }
+
+    /**
+     * 字体库清单：来源、路径、字形文件数、体积、调用地址与上传限制。
+     *
+     * @return 字体库清单
+     */
+    @GetMapping(value = "/catalog", produces = "application/json")
+    @ResponseBody
+    @Operation(summary = "查询字体库清单（内置与数据目录）")
+    public ResponseEntity<Map<String, Object>> catalog() {
+        return ResponseEntity.ok(ResponseMapUtil.ok(fontLibraryService.catalog()));
+    }
+
+    /**
+     * 上传字体库文件。
+     *
+     * <p>支持 .zip 字体包（内为 字体名/0-255.pbf 结构，或根级 range 文件）
+     * 与单个 .pbf 字形文件（需指定字体名）。上传后无需重启即可被 glyph 接口使用。</p>
+     *
+     * @param file      字体文件
+     * @param fontName  字体名称，可选；不填时由压缩包目录名或文件名推导
+     * @param overwrite 是否覆盖已存在的同名 range 文件
+     * @return 上传结果统计
+     */
+    @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseBody
+    @Operation(summary = "上传 .zip 字体包或 .pbf 字形文件")
+    public ResponseEntity<Map<String, Object>> uploadFont(@RequestParam("file") MultipartFile file,
+                                                         @RequestParam(value = "fontName", required = false) String fontName,
+                                                         @RequestParam(value = "overwrite", defaultValue = "false") boolean overwrite) {
+        try {
+            Map<String, Object> result = fontLibraryService.upload(file, fontName, overwrite);
+            logger.info("字体库上传成功: {}", result.get("fontNames"));
+            return ResponseEntity.ok(ResponseMapUtil.ok(result));
+        } catch (FontLibraryService.FontUploadException e) {
+            logger.warn("字体库上传被拒绝: {}", e.getMessage());
+            return ResponseEntity.badRequest().body(ResponseMapUtil.nok(ResponseMapUtil.STATUS_PARAM_CONFIG_ERROR_API, e.getMessage()));
+        } catch (IOException e) {
+            logger.error("字体库上传写入失败", e);
+            return ResponseEntity.internalServerError().body(ResponseMapUtil.nok(ResponseMapUtil.STATUS_OTHERS, "写入字体目录失败: " + e.getMessage()));
+        }
     }
 
     /**
