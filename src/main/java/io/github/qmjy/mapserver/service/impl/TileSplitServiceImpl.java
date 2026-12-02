@@ -1,5 +1,6 @@
-package com.example;
+package io.github.qmjy.mapserver.service.impl;
 
+import io.github.qmjy.mapserver.service.TileSplitService;
 import io.github.sebasbaumh.mapbox.vectortile.VectorTile;
 import io.github.sebasbaumh.mapbox.vectortile.adapt.jts.JtsAdapter;
 import io.github.sebasbaumh.mapbox.vectortile.adapt.jts.UserDataKeyValueMapConverter;
@@ -32,7 +33,7 @@ import java.util.*;
  * 使用Java 21, mapbox-vector-tile-java 25.1.0 和 GeoTools 33.0
  * TODO Create Tilejson: https://github.com/mapbox/tilejson-spec/tree/master/3.0.0
  */
-public class GeoJsonToMvtTiler {
+public class TileSplitServiceImpl implements TileSplitService {
 
     private static final int CRS_VALUE_WGS84 = 4326;
     private static final String CRS_WGS84 = "EPSG:4326";
@@ -148,7 +149,7 @@ public class GeoJsonToMvtTiler {
      * @param zoom        缩放级别
      * @throws IOException 如果写入文件失败
      */
-    private static void generateTilesForZoom(Map<String, List<Geometry>> geometryMap, String outputDir, int zoom) throws Exception {
+    private void generateTilesForZoom(Map<String, List<Geometry>> geometryMap, String outputDir, int zoom) throws Exception {
         // 创建输出目录
         Path zoomPath = Paths.get(outputDir, String.valueOf(zoom));
         Files.createDirectories(zoomPath);
@@ -167,7 +168,7 @@ public class GeoJsonToMvtTiler {
         }
     }
 
-    private static void createTile(Map<String, List<Geometry>> geometries, int zoom, int x, int y, Path zoomPath) {
+    private void createTile(Map<String, List<Geometry>> geometries, int zoom, int x, int y, Path zoomPath) {
         // 获取当前瓦片的地理范围
         Envelope tileEnvelope = calculateTileEnvelope(x, y, zoom);
 
@@ -228,7 +229,7 @@ public class GeoJsonToMvtTiler {
      * @param zoom  缩放级别
      * @return 瓦片的经纬度边界范围 Envelope
      */
-    public static Envelope calculateTileEnvelope(int tileX, int tileY, int zoom) {
+    public Envelope calculateTileEnvelope(int tileX, int tileY, int zoom) {
         // 1. 计算地图在当前zoom级别下的总宽度（以墨卡托米为单位）
         // 整个世界的墨卡托宽度是 2 * EARTH_HALF_CIRCUMFERENCE_MERCATOR
         double mapWidthInMeters = 2 * EARTH_HALF_CIRCUMFERENCE_MERCATOR;
@@ -491,55 +492,5 @@ public class GeoJsonToMvtTiler {
         }
 
         return new byte[0];
-    }
-
-    /**
-     * 主函数
-     *
-     * @param args 命令行参数: GeoJSON文件路径 输出目录 缩放级别(可选，多个用逗号分隔)
-     */
-    public static void main(String[] args) {
-        if (args.length < 2) {
-            System.out.println("Usage: java GeoJsonToMvtTiler <geojson-file> <output-dir> [zoom-levels]");
-            System.out.println("Example: java GeoJsonToMvtTiler input.geojson ./tiles 10,12,14");
-            System.exit(1);
-        }
-
-        String geojsonPath = args[0];
-        String outputDir = args[1];
-        Set<Integer> zoomLevels = new HashSet<>();
-
-        if (args.length > 2) {
-            String[] string = args[2].split(",");
-            for (String zoomStr : string) {
-                try {
-                    zoomLevels.add(Integer.parseInt(zoomStr.trim()));
-                } catch (NumberFormatException e) {
-                    System.err.println("Invalid zoom level: " + zoomStr);
-                }
-            }
-        } else {
-            zoomLevels.add(10);
-            zoomLevels.add(12);
-            zoomLevels.add(14);
-        }
-
-        try {
-            System.out.println("Reading GeoJSON file: " + geojsonPath);
-            Map<String, List<Geometry>> geometryMap = readGeoJson(geojsonPath, "type");
-            System.out.println("Read layers of " + geometryMap.size());
-
-            for (int zoom : zoomLevels) {
-                System.out.println("Generating tiles for zoom level: " + zoom);
-                generateTilesForZoom(geometryMap, outputDir, zoom);
-            }
-
-            System.out.println("Tile generation completed successfully!");
-
-        } catch (IOException e) {
-            System.err.println("Error processing files: " + e.getMessage());
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
     }
 }
