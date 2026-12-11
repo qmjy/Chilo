@@ -59,8 +59,8 @@ import java.util.zip.ZipInputStream;
  * <p>字体库有两类来源：</p>
  * <ul>
  *     <li>发行包内置：classpath:/static/fonts/&lt;字体名&gt;/&lt;start&gt;-&lt;end&gt;.pbf</li>
- *     <li>数据目录：--dataPath/assets/fonts/&lt;字体名&gt;/&lt;start&gt;-&lt;end&gt;.pbf
- *     （兼容旧版 --dataPath/fonts 布局）</li>
+ *     <li>数据目录：--dataPath/fonts/&lt;字体名&gt;/&lt;start&gt;-&lt;end&gt;.pbf
+ *     （页面上传也写入此目录）</li>
  * </ul>
  * 数据目录中的同名字体优先于内置字体，上传的新字体即时注册到 {@link MapServerDataCenter}，
  * 因此无需重启即可通过 /api/fonts/{fontstack}/{range}.pbf 提供给 MapLibre / Mapbox GL 使用。
@@ -403,41 +403,38 @@ public class FontLibraryService {
         if (!StringUtils.hasLength(dataPath)) {
             return result;
         }
-        // assets/fonts 为当前规范目录；fonts 为旧版数据目录，继续兼容读取
-        Path[] roots = {Paths.get(dataPath, "assets", "fonts"), Paths.get(dataPath, "fonts")};
-        Set<String> seen = new LinkedHashSet<>();
-        for (Path root : roots) {
-            if (!Files.isDirectory(root)) {
+        Path root = Paths.get(dataPath, "fonts");
+        if (!Files.isDirectory(root)) {
+            return result;
+        }
+        File[] dirs = root.toFile().listFiles(File::isDirectory);
+        if (dirs == null) {
+            return result;
+        }
+        for (File dir : dirs) {
+            if (!isValidFontName(dir.getName())) {
                 continue;
             }
-            File[] dirs = root.toFile().listFiles(File::isDirectory);
-            if (dirs == null) {
-                continue;
+            FontInfo info = new FontInfo(dir.getName(), "datapath", dir.getAbsolutePath());
+            File[] pbfs = dir.listFiles((folder, name) -> name.endsWith(".pbf"));
+            if (pbfs != null) {
+                for (File pbf : pbfs) {
+                    info.pbfCount++;
+                    info.sizeBytes += pbf.length();
+                }
             }
-            for (File dir : dirs) {
-                if (!seen.add(dir.getName()) || !isValidFontName(dir.getName())) {
-                    continue;
-                }
-                FontInfo info = new FontInfo(dir.getName(), "datapath", dir.getAbsolutePath());
-                File[] pbfs = dir.listFiles((folder, name) -> name.endsWith(".pbf"));
-                if (pbfs != null) {
-                    for (File pbf : pbfs) {
-                        info.pbfCount++;
-                        info.sizeBytes += pbf.length();
-                    }
-                }
-                if (info.pbfCount > 0) {
-                    result.add(info);
-                    // 兼容旧布局 / 运行期新增目录：登记后即可通过 glyph API 访问
-                    dataCenter.initFontsFile(dir);
-                }
+            if (info.pbfCount > 0) {
+                result.add(info);
+                // 运行期新增目录：登记后即可通过 glyph API 访问
+                dataCenter.initFontsFile(dir);
             }
         }
         return result;
     }
 
     private Path fontRoot() {
-        return Paths.get(appConfig.getDataPath(), "assets", "fonts").toAbsolutePath().normalize();
+        // 用户上传的字体统一保存到 --dataPath/fonts
+        return Paths.get(appConfig.getDataPath(), "fonts").toAbsolutePath().normalize();
     }
 
     private static String extractFontName(Resource resource) throws IOException {

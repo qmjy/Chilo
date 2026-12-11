@@ -341,7 +341,7 @@
                                 <resource>
                                     <directory>${project.basedir}</directory>
                                     <includes>
-                                        <include>logo.png</include>
+                                        <include>assets/logo.png</include>
                                     </includes>
                                     <filtering>false</filtering>
                                 </resource>

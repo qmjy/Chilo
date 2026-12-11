@@ -27,7 +27,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.io.File;
-import java.nio.file.Paths;
 
 @Component
 @Order(value = 1)
@@ -128,14 +127,12 @@ public class DataSourceApplicationRunner implements ApplicationRunner {
     }
 
     private void wrapFontsFile(File dataFolder) {
-        File tilesetsFolder = Paths.get(dataFolder.getPath(), "assets", "fonts").toFile();
-        File[] files = tilesetsFolder.listFiles();
-        if (files != null) {
-            for (File fontFolder : files) {
-                if (fontFolder.isDirectory()) {
-                    dataCenter.initFontsFile(fontFolder);
-                }
-            }
+        File[] fontFolders = new File(dataFolder, "fonts").listFiles(File::isDirectory);
+        if (fontFolders == null) {
+            return;
+        }
+        for (File fontFolder : fontFolders) {
+            dataCenter.initFontsFile(fontFolder);
         }
     }
 }

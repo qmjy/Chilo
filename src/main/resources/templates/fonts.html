@@ -257,17 +257,16 @@
                     <li>目录名即字体名，必须与样式中 <code>text-font</code> 完全一致（区分大小写，可含空格，例如 <code>Open Sans Regular</code>）。</li>
                     <li>文件名必须是 <code>{start}-{end}.pbf</code>：<code>start</code> 为 256 的整数倍，<code>end = start + 255</code>，最大为 <code>65280-65535.pbf</code>。</li>
                     <li>请求地址模板固定为 <code>/api/fonts/{fontstack}/{range}.pbf</code>，SDK 会按显示文本自动请求所需 range；<code>{fontstack}</code> 由 <code>text-font</code> 数组逗号拼接而成。</li>
-                    <li>字体来源：发行包内置 <code>classpath:/static/fonts/</code>，用户上传 <code>--dataPath/assets/fonts/</code>（兼容旧版 <code>--dataPath/fonts/</code>）；同名时数据目录优先。</li>
+                    <li>字体来源：发行包内置 <code>classpath:/static/fonts/</code>，用户上传 <code>--dataPath/fonts/</code>；同名时数据目录优先。</li>
                 </ul>
                 <h3>dataPath 目录结构</h3>
                 <pre>data/
-└─assets/
-   └─fonts/
-      └─Noto Sans CJK SC Regular/
-          0-255.pbf
-          256-511.pbf
-          ...
-          65280-65535.pbf</pre>
+└─fonts/
+   └─Noto Sans CJK SC Regular/
+       0-255.pbf
+       256-511.pbf
+       ...
+       65280-65535.pbf</pre>
                 <h3>style.json 配置示例</h3>
                 <pre id="styleExample">{
   "glyphs": "/api/fonts/{fontstack}/{range}.pbf",
@@ -344,8 +343,8 @@
         </div>
         <div class="empty" id="emptyState" style="display:none">
             <strong>未检测到可用字体库。</strong>
-            <p class="notice" style="margin-top:8px">请确认服务启动参数 <code>--dataPath=xxx</code> 已在 <code>assets/fonts</code> 下放置字体目录，或直接在下方上传字体包。目录结构见第 1 节。</p>
-            <pre>data/assets/fonts/
+            <p class="notice" style="margin-top:8px">请确认服务启动参数 <code>--dataPath=xxx</code> 已在 <code>fonts</code> 下放置字体目录，或直接在下方上传字体包。目录结构见第 1 节。</p>
+            <pre>data/fonts/
 └─Open Sans Regular/
     0-255.pbf
     256-511.pbf</pre>
@@ -387,7 +386,7 @@
                     <li><strong>命名检验</strong>：每个 pbf 必须是 <code>{start}-{end}.pbf</code>，start 为 256 整数倍、end = start + 255、end ≤ 65535；压缩包内含非法路径（<code>..</code>、绝对路径）会被拒绝。</li>
                     <li><strong>字体名检验</strong>：1–100 字符，不能包含路径分隔符及 <code>: * ? " &lt; &gt; |</code>，不能以 <code>.</code> 开头；点击字体列表中的名称可快速填入。</li>
                     <li><strong>大小限制</strong>：单文件 ≤ <span id="limitUpload">256 MB</span>，单个 pbf ≤ <span id="limitPbf">16 MB</span>，解压累计 ≤ <span id="limitExpanded">512 MB</span>，压缩包条目 ≤ <span id="limitEntries">4096</span>。</li>
-                    <li><strong>写入位置</strong>：<code>--dataPath/assets/fonts/&lt;字体名&gt;/</code>，上传后立即注册，无需重启；同名 range 默认跳过，可勾选覆盖。</li>
+                    <li><strong>写入位置</strong>：<code>--dataPath/fonts/&lt;字体名&gt;/</code>，上传后立即注册，无需重启；同名 range 默认跳过，可勾选覆盖。</li>
                     <li><strong>双重校验</strong>：本页在上传前即时检验（含读取 zip 目录清单），服务端再次执行同样的严格校验，任何一项不通过都不会写入磁盘。</li>
                 </ul>
             </div>

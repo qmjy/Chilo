@@ -1,6 +1,6 @@
 # 青罗地图
 
-![青罗地图](./logo_320x320.png)
+![青罗地图](assets/logo_320x320.png)
 
 > 出处：“青罗”化用韩愈诗句“江作青罗带，山如碧玉簪”，描绘山水之美。  
 > 寓意：将蜿蜒的江河道路比作“青罗带”，非常形象地描绘了地图上的线性要素，名字清新雅致，富有艺术感。
@@ -60,17 +60,18 @@ java -jar Chilo-xxx.jar --dataPath="your data path"
 
 - 行政区划服务相关需需要包含一种资源文件：geojson；
 - 在运行本服务之前需要按照如下结构配置数据目录，然后通过“--dataPath=xxx”的方式启动服务；
+- 字体库统一放在 `data/fonts`（fonts.html 页面上传也写入该目录）；
 - mapbox最新版本不支持离线，可以使用[Maplibre](https://maplibre.org/)代替；
 
 ```bash
 data
+├─fonts
+│  └─Arial Regular
+│         0-255.pbf
+│         15616-15871.pbf
+│         15872-16127.pbf
 ├─assets
 │  ├─others
-│  ├─fonts
-│  │  └─Arial Regular
-│  │         0-255.pbf
-│  │         15616-15871.pbf
-│  │         15872-16127.pbf
 │  └─sprites
 │     └─streets
 │            sprite.json
@@ -108,10 +109,10 @@ data
 参考：https://github.com/teamapps-org/maplibre-gl-styles
 
 #### 自定义颜色
-![](./screenshot/style-Custom.png)
+![](assets/style-Custom.png)
 
 #### VersaTiles风格
-![](./screenshot/style-VersaTiles.png)
+![](assets/style-VersaTiles.png)
 
 
 ### 资源下载

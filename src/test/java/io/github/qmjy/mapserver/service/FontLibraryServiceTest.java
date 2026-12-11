@@ -94,7 +94,9 @@ public class FontLibraryServiceTest {
         assertEquals(2L, ((Number) first.get("written")).longValue());
         assertEquals(1L, ((Number) first.get("ignored")).longValue());
         assertEquals(List.of("Test Font Regular"), first.get("fontNames"));
-        assertTrue(Files.exists(tempDir.resolve("assets/fonts/Test Font Regular/0-255.pbf")));
+        assertTrue(Files.exists(tempDir.resolve("fonts/Test Font Regular/0-255.pbf")));
+        assertFalse(Files.exists(tempDir.resolve("assets/fonts/Test Font Regular/0-255.pbf")));
+        assertEquals(tempDir.resolve("fonts").toAbsolutePath().normalize().toString(), first.get("fontRoot"));
 
         Map<String, Object> second = service.upload(new StubMultipartFile("Test Font Regular.zip", zip), "", false);
         assertEquals(2L, ((Number) second.get("skipped")).longValue());
@@ -128,7 +130,7 @@ public class FontLibraryServiceTest {
 
         Map<String, Object> result = service.upload(new StubMultipartFile("0-255.pbf", fakeGlyph()), "My CJK Font", false);
         assertEquals(List.of("My CJK Font"), result.get("fontNames"));
-        assertTrue(Files.exists(tempDir.resolve("assets/fonts/My CJK Font/0-255.pbf")));
+        assertTrue(Files.exists(tempDir.resolve("fonts/My CJK Font/0-255.pbf")));
     }
 
     @Test
@@ -150,8 +152,25 @@ public class FontLibraryServiceTest {
         assertThrows(FontLibraryService.FontUploadException.class,
                 () -> service.upload(new StubMultipartFile("0-255.pbf", fakeGlyph()), "../evil", false));
 
-        assertFalse(Files.exists(tempDir.resolve("assets/fonts/Some Font")));
-        assertFalse(Files.exists(tempDir.resolve("assets/fonts/evil")));
+        assertFalse(Files.exists(tempDir.resolve("fonts/Some Font")));
+        assertFalse(Files.exists(tempDir.resolve("fonts/evil")));
+    }
+
+    @Test
+    public void legacyAssetsFontsAreIgnored(@TempDir Path tempDir) throws Exception {
+        Path legacy = tempDir.resolve("assets/fonts/Legacy Font Regular");
+        Files.createDirectories(legacy);
+        Files.write(legacy.resolve("0-255.pbf"), fakeGlyph());
+
+        FontLibraryService service = newService(tempDir);
+        Map<String, Object> catalog = service.catalog();
+
+        assertEquals(tempDir.resolve("fonts").toAbsolutePath().normalize().toString(), catalog.get("fontRoot"));
+        assertEquals(0, ((Number) catalog.get("datapathCount")).intValue());
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> items = (List<Map<String, Object>>) catalog.get("items");
+        assertFalse(items.stream().anyMatch(item -> "Legacy Font Regular".equals(item.get("name"))));
+        assertFalse(service.listFontNames().contains("Legacy Font Regular"));
     }
 
     private static FontLibraryService newService(Path dataPath) throws Exception {
