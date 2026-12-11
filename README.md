@@ -108,11 +108,7 @@ data
 
 参考：https://github.com/teamapps-org/maplibre-gl-styles
 
-#### 自定义颜色
-![](assets/style-Custom.png)
-
-#### VersaTiles风格
-![](assets/style-VersaTiles.png)
+> 当前项目已经整合部分主题样式到地图预览界面，可按需查看。
 
 
 ### 资源下载
