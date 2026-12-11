@@ -1,6 +1,7 @@
 target/
 output/
 jniLibs/
+resources/
 .idea/
 .workbuddy/
 chilo.iml
