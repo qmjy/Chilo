@@ -320,8 +320,9 @@
                 </executions>
             </plugin>
 
-            <!-- 构建（编译前）把工程根目录下的 logo.png 复制到 resources/static，
-                 随后 resources:resources 会把它带入 classpath:/static/，供页面通过 /static/logo.png 访问 -->
+            <!-- 构建时把工程根目录下的 logo.png 直接复制到编译产物目录
+                 target/classes/static（即 classpath:/static/），供页面通过 /static/logo.png 访问。
+                 只写入 target，不写入 src/main/resources，避免污染源码树 / git 工作区 -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-resources-plugin</artifactId>
@@ -329,12 +330,12 @@
                 <executions>
                     <execution>
                         <id>copy-logo-to-static</id>
-                        <phase>generate-resources</phase>
+                        <phase>process-resources</phase>
                         <goals>
                             <goal>copy-resources</goal>
                         </goals>
                         <configuration>
-                            <outputDirectory>${project.basedir}/src/main/resources/static</outputDirectory>
+                            <outputDirectory>${project.build.outputDirectory}/static</outputDirectory>
                             <overwrite>true</overwrite>
                             <resources>
                                 <resource>

@@ -35,6 +35,9 @@ async:
       name:
         prefix: qmjy-async-
 
+springdoc:
+  paths-to-match: /api/**
+
 logging:
   level:
     #    org.springframework.web: trace
@@ -57,3 +60,26 @@ enable-default-tile: false
 enable-poi-extract-mvt: false
 # 启用路径规划
 enable-planning: false
+
+# 高德实时路况瓦片代理，详见 docs/proxy-traffic-tile.md
+chilo:
+  proxy:
+    traffic:
+      # 是否启用 /api/proxy/traffictile
+      enabled: true
+      # 代理自身访问授权 Key（对应接口的 key 参数）；留空表示不鉴权，仅建议内网使用。
+      # 生产环境请通过环境变量 CHILO_PROXY_TRAFFIC_ACCESS_KEY 或启动参数注入，不要提交到仓库。
+      access-key: ""
+      # 高德 JS API 实时路况图层（AMap.TileLayer.Traffic）使用的栅格瓦片地址
+      upstream-url: https://tm.amap.com/trafficengine/mapabc/traffictile
+      # 实测可用的瓦片层级范围
+      min-zoom: 6
+      max-zoom: 18
+      connect-timeout: 3s
+      read-timeout: 5s
+      # 客户端缓存秒数（高德官方图层默认 180s 刷新，不建议超过该值）
+      cache-seconds: 120
+      # 用时间戳作为 t 参数，避免中间缓存返回过期路况；false 则使用官方示例固定值 t=1
+      cache-bust: true
+      referer: https://www.amap.com/
+      user-agent: Mozilla/5.0 (compatible; Chilo-MapServer/1.0; +https://github.com/qmjy/Chilo)
