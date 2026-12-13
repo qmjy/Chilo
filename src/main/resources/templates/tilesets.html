@@ -89,8 +89,10 @@
                 // format 由 /api/tilesets 提供（vtpk 等打包格式由后端按瓦片类型兜底为 pbf）；
                 // 缺失时不拼接出 ".null" / ".undefined" 这样的无效地址。
                 const format = result.data[key] && result.data[key]['format'];
+                const scheme = result.data[key] && result.data[key]['scheme'];
                 td7.textContent = format
                     ? `/api/tilesets/${key}/{z}/{x}/{y}.${format}`
+                        + (scheme === 'tms' ? '（y 为 TMS 行号）' : '')
                     : '未知瓦片格式';
                 tr.appendChild(td7);
 

@@ -41,7 +41,6 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.TimeUnit;
 
 /**
  * 地图数据库服务工具
@@ -147,38 +146,20 @@ public class MapServerDataCenter {
      * @param tpk tpk 文件
      */
     public void indexTpk(File tpk) {
-        if (!tilesMap.containsKey(tpk.getName()) && !removedTiles.contains(tpk.getName())) {
-            logger.info("Try to load tile of tpk: {}", tpk.getName());
+        if (tilesMap.containsKey(tpk.getName()) || removedTiles.contains(tpk.getName())) {
+            return;
+        }
+        logger.info("Try to load tile of tpk: {}", tpk.getName());
 
-            AbstractTile tileModel = null;
+        // 开放规范解析是同步的，不再需要 arcgis-java 的 loadAsync 回调与轮询等待。
+        AbstractTile tileModel = tpk.getName().endsWith(AppConfig.FILE_EXTENSION_NAME_VTPK)
+                ? new VectorTileOfTpk(tpk)
+                : new RasterTileOfTpk(tpk);
 
-            if (tpk.getName().endsWith(".vtpk")) {
-                VectorTileOfTpk dbFileModel = new VectorTileOfTpk(tpk);
-                tileModel = dbFileModel;
-                while (!dbFileModel.isLoaded()) {
-                    try {
-                        TimeUnit.MILLISECONDS.sleep(100);
-                    } catch (InterruptedException e) {
-                        throw new RuntimeException(e);
-                    }
-                }
-            } else {
-                RasterTileOfTpk dbFileModel = new RasterTileOfTpk(tpk);
-                tileModel = dbFileModel;
-                while (!dbFileModel.isLoaded()) {
-                    try {
-                        TimeUnit.MILLISECONDS.sleep(100);
-                    } catch (InterruptedException e) {
-                        throw new RuntimeException(e);
-                    }
-                }
-            }
-
-            if (tileModel.isValid()) {
-                tilesMap.put(tpk.getName(), tileModel);
-            } else {
-                removedTiles.add(tpk.getName());
-            }
+        if (tileModel.isValid()) {
+            tilesMap.put(tpk.getName(), tileModel);
+        } else {
+            removedTiles.add(tpk.getName());
         }
     }
 

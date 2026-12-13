@@ -16,14 +16,13 @@
 
 package io.github.qmjy.mapserver.controller;
 
-import com.esri.arcgisruntime.data.TileCache;
-import com.esri.arcgisruntime.data.TileKey;
 import io.github.qmjy.mapserver.MapServerDataCenter;
 import io.github.qmjy.mapserver.config.AppConfig;
 import io.github.qmjy.mapserver.model.*;
 import io.github.qmjy.mapserver.model.osm.pbf.OsmPbfTileOfReadable;
 import io.github.qmjy.mapserver.service.AsyncService;
 import io.github.qmjy.mapserver.spec.TileJSON;
+import io.github.qmjy.mapserver.tilepkg.TilePackageCoordinates;
 import io.github.qmjy.mapserver.util.*;
 import io.github.sebasbaumh.mapbox.vectortile.adapt.jts.model.JtsMvt;
 import io.swagger.v3.oas.annotations.Operation;
@@ -142,7 +141,7 @@ public class MapServerTilesetsRestController {
         Optional<byte[]> OptionalResource = getByteArrayResourceResponseEntity(tileset, z, x, y, MediaType.IMAGE_JPEG);
         if (OptionalResource.isPresent()) {
             byte[] bytes = OptionalResource.get();
-            return wrapResponse(bytes, MediaType.IMAGE_JPEG);
+            return wrapResponse(bytes, detectImageMediaType(bytes, MediaType.IMAGE_JPEG));
         }
         return new ResponseEntity<>(HttpStatus.NOT_FOUND);
     }
@@ -201,7 +200,7 @@ public class MapServerTilesetsRestController {
         Optional<byte[]> OptionalResource = getByteArrayResourceResponseEntity(tileset, z, x, y, MediaType.IMAGE_PNG);
         if (OptionalResource.isPresent()) {
             byte[] bytes = OptionalResource.get();
-            return wrapResponse(bytes, MediaType.IMAGE_PNG);
+            return wrapResponse(bytes, detectImageMediaType(bytes, MediaType.IMAGE_PNG));
         }
         return new ResponseEntity<>(HttpStatus.NOT_FOUND);
     }
@@ -305,8 +304,9 @@ public class MapServerTilesetsRestController {
 
     private Optional<byte[]> getBytesFromVtpk(String tileset, int z, int x, int y) {
         AbstractTile tileModel = mapServerDataCenter.getTilesMap().get(tileset);
-        if (tileModel instanceof VectorTileOfTpk vtpk) {
-            byte[] tileData = vtpk.getTile(z, x, y);
+        int row = TilePackageCoordinates.toPackageRow(z, y);
+        if (tileModel instanceof VectorTileOfTpk vtpk && row >= 0) {
+            byte[] tileData = vtpk.getTile(z, x, row);
             return (tileData == null || tileData.length == 0) ? Optional.empty() : Optional.of(tileData);
         }
         return Optional.empty();
@@ -474,6 +474,27 @@ public class MapServerTilesetsRestController {
         return ResponseEntity.ok().headers(headers).contentLength(data.length).body(resource);
     }
 
+    /**
+     * MIXED 缓存里同一包会混用 JPEG（有影像）与 PNG（透明空瓦片），URL 扩展名只能有一个。
+     * 按瓦片自身的魔数决定 Content-Type，避免把 PNG 当 image/jpeg 返回导致浏览器无法解码。
+     */
+    private static MediaType detectImageMediaType(byte[] data, MediaType fallback) {
+        if (data == null || data.length < 4) {
+            return fallback;
+        }
+        if ((data[0] & 0xFF) == 0x89 && data[1] == 'P' && data[2] == 'N' && data[3] == 'G') {
+            return MediaType.IMAGE_PNG;
+        }
+        if (data.length >= 3 && (data[0] & 0xFF) == 0xFF && (data[1] & 0xFF) == 0xD8 && (data[2] & 0xFF) == 0xFF) {
+            return MediaType.IMAGE_JPEG;
+        }
+        if (data.length >= 12 && data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F'
+                && data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P') {
+            return AppConfig.IMAGE_WEBP;
+        }
+        return fallback;
+    }
+
     private Optional<byte[]> getByteArrayResourceResponseEntity(String tileset, int zoom, int column, int row, MediaType defaultMediaType) {
         String extension = tileset.substring(tileset.lastIndexOf('.') + 1).toLowerCase(Locale.getDefault());
         return switch (extension) {
@@ -485,9 +506,11 @@ public class MapServerTilesetsRestController {
 
     private Optional<byte[]> getBytesFromTpk(String tileset, int zoom, int column, int row, MediaType defaultMediaType) {
         AbstractTile tileModel = mapServerDataCenter.getTilesMap().get(tileset);
-        if (tileModel instanceof RasterTileOfTpk tilesFileModel) {
-            TileCache tileCache = tilesFileModel.getTileCache();
-            byte[] tileData = tileCache.getTileData(new TileKey(zoom, column, row));
+        // URL 的 y 是 TMS 行号，Esri bundle 的 R<row> 是 top-left 原点（XYZ），必须翻转。
+        int packageRow = TilePackageCoordinates.toPackageRow(zoom, row);
+        if (tileModel instanceof RasterTileOfTpk tilesFileModel && packageRow >= 0) {
+            // 按 Esri tile-package-spec 从 compact cache bundle 直接读取，无需 arcgis 运行库。
+            byte[] tileData = tilesFileModel.getTile(zoom, column, packageRow);
             return (tileData == null || tileData.length == 0) ? Optional.empty() : Optional.of(tileData);
         }
         return Optional.empty();

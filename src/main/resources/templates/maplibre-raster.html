@@ -9,6 +9,8 @@
     <!-- 地图工具箱（与矢量预览页共用）：中心坐标 / 瓦片网格 / 定位 / 要素检查 -->
     <link href="/static/assets/chilo-map-tools.css" rel="stylesheet">
     <script src="/static/assets/maplibre-gl-js/v5.0.1/maplibre-gl.js"></script>
+    <!-- 与矢量预览页共用同一份 TileJSON 解读（scheme / center / bounds / format） -->
+    <script src="/static/assets/chilo-tile-source.js"></script>
     <script src="/static/assets/chilo-map-tools.js"></script>
     <style>
         body {
@@ -341,22 +343,30 @@
     coordBtn.addEventListener('click', flyToCoord);
 
     function showMap(tileName, scheme, result) {
-        const hostUrl = `${window.location.protocol}//${window.location.host}`
+        const hostUrl = `${window.location.protocol}//${window.location.host}`;
+        const profile = ChiloTileSource.getProfile(tileName, result);
+        const view = ChiloTileSource.getInitialView(result, profile);
+        const format = (result && result.format) || 'png';
+        const bounds = ChiloTileSource.normalizeBounds(result && result.bounds);
+        const source = {
+            'scheme': scheme,
+            'type': 'raster',
+            'tiles': [`${hostUrl}/api/tilesets/${tileName}/{z}/{x}/{y}.${format}`],
+            'tileSize': 256,
+            'minzoom': Number.isFinite(Number(result.minzoom)) ? Number(result.minzoom) : 0,
+            'maxzoom': Number.isFinite(Number(result.maxzoom)) ? Number(result.maxzoom) : 22,
+            'attribution':
+                '<a href="https://github.com/qmjy/Chilo">github</a> | &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        };
+        // 只向有数据的范围请求瓦片，避免空白区域大量 404。
+        if (bounds) source.bounds = bounds;
+
         map = new maplibregl.Map({
             container: 'map',
             style: {
                 'version': 8,
                 'glyphs': `${hostUrl}/api/fonts/{fontstack}/{range}.pbf`,
-                'sources': {
-                    'raster-tiles': {
-                        'scheme': scheme,
-                        'type': 'raster',
-                        'tiles': [`${hostUrl}/api/tilesets/${tileName}/{z}/{x}/{y}.${result.format}`],
-                        'tileSize': 256,
-                        'attribution':
-                            '<a href="https://github.com/qmjy/Chilo">github</a> | &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-                    }
-                },
+                'sources': {'raster-tiles': source},
                 'layers': [
                     {
                         'id': 'simple-tiles',
@@ -367,8 +377,8 @@
                     }
                 ]
             },
-            center: [114.139102, 22.396835],
-            zoom: parseInt(result.minzoom ? result.minzoom : "4"),
+            center: view.center,
+            zoom: view.zoom,
             hash: true
         });
 
@@ -409,18 +419,8 @@
                 }
             });
 
-            if (result.center) {
-                setTimeout(function () {
-                    const center = JSON.parse(result.center);
-                    map.flyTo({
-                        center: [center[0], center[1]],
-                        zoom: center[2],
-                        essential: true
-                    });
-                }, 2000)
-            } else {
-                console.log("no center set!")
-            }
+            // 初始视图已经在 ChiloTileSource.getInitialView 中按 center / bounds 计算，
+            // 这里不再做二次 flyTo（原来的 JSON.parse(result.center) 对数组会抛异常）。
         });
 
         map.addControl(new maplibregl.NavigationControl())
@@ -472,7 +472,11 @@
                 return response.json();
             })
             .then(data => {
-                mapData = data
+                mapData = data;
+                // 打包格式（mbtiles / tpk / tpkx / vtpk）后端按 TMS 行号服务，
+                // 有显式 scheme 时以 tiles.json 为准，把切换开关同步到正确状态。
+                scheme = ChiloTileSource.getProfile(tilesetName, data).scheme;
+                document.getElementById('scheme').checked = (scheme === 'tms');
                 showMap(tilesetName, scheme, data);
             })
             .catch(error => {

@@ -47,6 +47,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -116,6 +117,17 @@ public class MapServerWebController extends BaseController {
         return "tile-service";
     }
 
+    /** tpk / tpkx 可能是栅格也可能是矢量，按 TileJSON.format 选择预览模板。 */
+    private static boolean isRasterFormat(String format) {
+        if (format == null || format.isBlank()) {
+            return false;
+        }
+        return switch (format.toLowerCase(Locale.ROOT)) {
+            case "jpg", "jpeg", "png", "webp", "tif", "tiff" -> true;
+            default -> false;
+        };
+    }
+
     /**
      * 提供指定瓦片数据库的地图 Maplibre 预览页面
      *
@@ -145,13 +157,12 @@ public class MapServerWebController extends BaseController {
             return "maplibre-vector";
         }
 
-        if (tileset.endsWith(AppConfig.FILE_EXTENSION_NAME_TPK)) {
+        if (tileset.endsWith(AppConfig.FILE_EXTENSION_NAME_TPK)
+                || tileset.endsWith(AppConfig.FILE_EXTENSION_NAME_TPKX)) {
             model.addAttribute("tilesetName", tileset);
             model.addAttribute("metaData", tileMetaData);
 
-            String format = tileMetaData.getFormat();
-            return "jpg".equals(format) || "jpeg".equals(format) || "png".equals(format) || "webp".equals(format) || "tif".equals(format)
-                    ? "maplibre-raster" : "maplibre-vector";
+            return isRasterFormat(tileMetaData.getFormat()) ? "maplibre-raster" : "maplibre-vector";
         } else {
             Optional<File> safeFileOfMetadataFile = FileUtils.getInstance(appConfig).getSafeFileOfMetadataFile(tileset);
             if (safeFileOfMetadataFile.isPresent()) {
@@ -191,6 +202,20 @@ public class MapServerWebController extends BaseController {
             model.addAttribute("metaData", tileMetaData);
 
             return "pbf".equals(tileMetaData.getFormat()) ? "openlayers-vector" : "openlayers-raster";
+        }
+
+        if (tileset.endsWith(AppConfig.FILE_EXTENSION_NAME_VTPK)) {
+            model.addAttribute("tilesetName", tileset);
+            model.addAttribute("metaData", mapServerDataCenter.getTileMetaData(tileset));
+            return "openlayers-vector";
+        }
+
+        if (tileset.endsWith(AppConfig.FILE_EXTENSION_NAME_TPK)
+                || tileset.endsWith(AppConfig.FILE_EXTENSION_NAME_TPKX)) {
+            model.addAttribute("tilesetName", tileset);
+            TileJSON tileMetaData = mapServerDataCenter.getTileMetaData(tileset);
+            model.addAttribute("metaData", tileMetaData);
+            return isRasterFormat(tileMetaData.getFormat()) ? "openlayers-raster" : "openlayers-vector";
         } else {
             Optional<File> safeFileOfMetadataFile = FileUtils.getInstance(appConfig).getSafeFileOfMetadataFile(tileset);
             if (safeFileOfMetadataFile.isPresent()) {
