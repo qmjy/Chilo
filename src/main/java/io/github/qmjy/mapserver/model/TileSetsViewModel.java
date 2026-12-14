@@ -1,7 +1,7 @@
 package io.github.qmjy.mapserver.model;
 
 import io.github.qmjy.mapserver.config.AppConfig;
-import io.github.qmjy.mapserver.spec.TileJSON;
+import io.github.qmjy.mapserver.spec.mapbox.TileJSON;
 import lombok.Data;
 
 @Data

@@ -22,6 +22,13 @@
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link rel="stylesheet" type="text/css" href="/static/css/page-background.css">
     <link rel="stylesheet" type="text/css" href="/static/css/style.css">
+    <style>
+        /* 列增多后避免中文表头/链接被挤成竖排；表格过宽时横向滚动 */
+        #tilesetsTable th, #tilesetsTable td {
+            white-space: nowrap;
+            vertical-align: top;
+        }
+    </style>
 </head>
 <body>
 <h1>瓦片数据库列表</h1>
@@ -36,6 +43,7 @@
         <th>瓦片数</th>
         <th>文件大小</th>
         <th>元数据</th>
+        <th>包内资源</th>
         <th>瓦片地址</th>
     </tr>
     </thead>
@@ -85,16 +93,30 @@
                 td6.appendChild(meta);
                 tr.appendChild(td6);
 
+                // 独立成列：vtpk 包内自带字体、雪碧图、原生样式与 root.json 等资源，
+                // 点击后由 /api/tilesets/{name}/resources 返回完整清单；其它格式没有包内资源。
                 const td7 = document.createElement('td');
+                if (/\.vtpk$/i.test(key)) {
+                    const resources = document.createElement("a");
+                    resources.href = `/api/tilesets/${encodeURIComponent(key)}/resources`;
+                    resources.textContent = `包内资源`;
+                    resources.target = '_blank';
+                    td7.appendChild(resources);
+                } else {
+                    td7.textContent = '—';
+                }
+                tr.appendChild(td7);
+
+                const td8 = document.createElement('td');
                 // format 由 /api/tilesets 提供（vtpk 等打包格式由后端按瓦片类型兜底为 pbf）；
                 // 缺失时不拼接出 ".null" / ".undefined" 这样的无效地址。
                 const format = result.data[key] && result.data[key]['format'];
                 const scheme = result.data[key] && result.data[key]['scheme'];
-                td7.textContent = format
+                td8.textContent = format
                     ? `/api/tilesets/${key}/{z}/{x}/{y}.${format}`
                         + (scheme === 'tms' ? '（y 为 TMS 行号）' : '')
                     : '未知瓦片格式';
-                tr.appendChild(td7);
+                tr.appendChild(td8);
 
                 table.appendChild(tr);
             }

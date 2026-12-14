@@ -16,6 +16,9 @@
 
 package io.github.qmjy.mapserver.tilepkg;
 
+import io.github.qmjy.mapserver.spec.esri.CompactCacheV1;
+import io.github.qmjy.mapserver.spec.esri.CompactCacheV2;
+import io.github.qmjy.mapserver.spec.esri.EsriTilePackageSpec;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -49,13 +52,6 @@ final class TilePackageLevels {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(TilePackageLevels.class);
 
-    private static final int V2_HEADER = 64;
-    private static final int V2_INDEX_BYTES = 8 * 128 * 128;
-    private static final int V2_DATA_START = V2_HEADER + V2_INDEX_BYTES;
-    private static final int V1_INDEX_HEADER = 16;
-    private static final int V1_INDEX_ENTRY = 5;
-    /** V1 bundle 前部是 16384 个 4 字节长度槽位（每块瓦片的长度前缀）。 */
-    private static final int V1_SIZE_RECORDS_END = 64 + 4 * 128 * 128;
 
     private TilePackageLevels() {
     }
@@ -102,7 +98,9 @@ final class TilePackageLevels {
 
     private static boolean hasTiles(TilePackageArchive archive, ZipEntry bundle) {
         try {
-            String indexName = bundle.getName().substring(0, bundle.getName().length() - ".bundle".length()) + ".bundlx";
+            String indexName = bundle.getName().substring(0,
+                bundle.getName().length() - EsriTilePackageSpec.BUNDLE_SUFFIX.length())
+                + EsriTilePackageSpec.BUNDLX_SUFFIX;
             ZipEntry index = archive.entry(indexName);
             return index == null
                     ? hasV2Tiles(archive, bundle)
@@ -115,19 +113,17 @@ final class TilePackageLevels {
 
     /** V2：索引项 8 字节，高 24 位 size 非零且 offset 落在数据区才是真瓦片。 */
     private static boolean hasV2Tiles(TilePackageArchive archive, ZipEntry bundle) throws IOException {
-        byte[] prefix = archive.readPrefix(bundle, V2_DATA_START + 16);
-        if (prefix.length < V2_DATA_START) {
+        byte[] prefix = archive.readPrefix(bundle, CompactCacheV2.DATA_START + CompactCacheV2.RECORD_SIZE);
+        if (prefix.length < CompactCacheV2.DATA_START) {
             return false;
         }
         long bundleSize = bundle.getSize();
-        for (int i = 0; i < 128 * 128; i++) {
-            if (V2_HEADER + 8 * i + 8 > prefix.length) {
+        for (int i = 0; i < CompactCacheV2.INDEX_ENTRIES; i++) {
+            int at = (int) CompactCacheV2.indexPosition(i);
+            if (at + CompactCacheV2.RECORD_SIZE > prefix.length) {
                 break;
             }
-            long record = readLe64(prefix, V2_HEADER + 8 * i);
-            long size = record >>> 40;
-            long offset = record & 0xFF_FFFF_FFFFL;
-            if (size > 0 && offset >= V2_DATA_START && offset + size <= bundleSize) {
+            if (CompactCacheV2.isValid(CompactCacheV2.readRecord(prefix, at), bundleSize)) {
                 return true;
             }
         }
@@ -140,46 +136,25 @@ final class TilePackageLevels {
      */
     private static boolean hasV1Tiles(TilePackageArchive archive, ZipEntry bundle, ZipEntry index) throws IOException {
         byte[] bundlx = archive.read(index);
-        byte[] prefix = archive.readPrefix(bundle, V1_SIZE_RECORDS_END + 8);
+        byte[] prefix = archive.readPrefix(bundle, CompactCacheV1.SIZE_RECORDS_END + 8);
         long bundleSize = bundle.getSize();
-        for (int i = 0; i < 128 * 128; i++) {
-            int at = V1_INDEX_HEADER + i * V1_INDEX_ENTRY;
-            if (at + V1_INDEX_ENTRY > bundlx.length) {
+        for (int i = 0; i < CompactCacheV1.INDEX_ENTRIES; i++) {
+            int at = (int) CompactCacheV1.indexPosition(i);
+            if (at + CompactCacheV1.INDEX_ENTRY_SIZE > bundlx.length) {
                 break;
             }
-            long offset = readLe40(bundlx, at);
+            long offset = CompactCacheV1.readOffset(bundlx, at);
             if (offset <= 0 || offset >= bundleSize) {
                 continue;
             }
-            if (offset + 4 > prefix.length) {
+            if (offset + CompactCacheV1.TILE_SIZE_PREFIX > prefix.length) {
                 return true;
             }
-            long size = readLe32(prefix, (int) offset);
-            if (size > 0 && offset + 4 + size <= bundleSize) {
+            long size = CompactCacheV1.readTileSize(prefix, (int) offset);
+            if (size > 0 && offset + CompactCacheV1.TILE_SIZE_PREFIX + size <= bundleSize) {
                 return true;
             }
         }
         return false;
-    }
-
-    private static long readLe64(byte[] data, int at) {
-        long value = 0;
-        for (int i = 7; i >= 0; i--) {
-            value = (value << 8) | (data[at + i] & 0xFFL);
-        }
-        return value;
-    }
-
-    private static long readLe40(byte[] data, int at) {
-        long value = 0;
-        for (int i = 4; i >= 0; i--) {
-            value = (value << 8) | (data[at + i] & 0xFFL);
-        }
-        return value;
-    }
-
-    private static long readLe32(byte[] data, int at) {
-        return (data[at] & 0xFFL) | ((data[at + 1] & 0xFFL) << 8)
-                | ((data[at + 2] & 0xFFL) << 16) | ((data[at + 3] & 0xFFL) << 24);
     }
 }

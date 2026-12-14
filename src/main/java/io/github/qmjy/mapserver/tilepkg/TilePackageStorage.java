@@ -16,11 +16,16 @@
 
 package io.github.qmjy.mapserver.tilepkg;
 
+import io.github.qmjy.mapserver.spec.esri.EsriTilePackageSpec;
+
 /**
  * 瓦片在包内的存储格式。
  *
  * @see <a href="https://github.com/Esri/tile-package-spec">Esri/tile-package-spec</a>
  * @see <a href="https://github.com/Esri/raster-tiles-compactcache/blob/master/CompactCacheV2.md">Compact Cache V2</a>
+ * @see io.github.qmjy.mapserver.spec.esri.EsriTilePackageSpec
+ * @see io.github.qmjy.mapserver.spec.esri.CompactCacheV1
+ * @see io.github.qmjy.mapserver.spec.esri.CompactCacheV2
  */
 public enum TilePackageStorage {
     /** tpk：bundle + 独立 bundlx 索引，瓦片数据前有 4 字节长度。 */
@@ -36,6 +41,7 @@ public enum TilePackageStorage {
             return UNKNOWN;
         }
         String normalized = storageFormat.toLowerCase(java.util.Locale.ROOT).replace("_", "").replace("-", "");
+        // compactV2（root.json）/ esriMapCacheStorageModeCompactV2（conf.xml）
         if (normalized.contains("compactv2") || normalized.contains("compactcachev2")) {
             return COMPACT_V2;
         }

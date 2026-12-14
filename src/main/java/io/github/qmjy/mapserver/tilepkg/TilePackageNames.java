@@ -16,6 +16,9 @@
 
 package io.github.qmjy.mapserver.tilepkg;
 
+import io.github.qmjy.mapserver.spec.esri.CompactCacheV2;
+import io.github.qmjy.mapserver.spec.esri.EsriTilePackageSpec;
+
 import java.math.BigInteger;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -32,6 +35,9 @@ import java.util.regex.Pattern;
  *
  * <p>这里按「分隔符优先取大写 C／两侧都必须是 PacketSize 的整数倍」来定位分隔符，
  * 并用行、列均为 128 的倍数这一规范约束排除歧义。</p>
+ *
+ * @see <a href="https://github.com/Esri/tile-package-spec">Esri/tile-package-spec</a>
+ * @see <a href="https://github.com/Esri/raster-tiles-compactcache/blob/master/CompactCacheV2.md">Compact Cache V2</a>
  */
 public final class TilePackageNames {
 
@@ -53,7 +59,7 @@ public final class TilePackageNames {
 
     /** 解析 bundle/bundlx 路径；无法识别时返回 {@code null}。 */
     public static Bundle bundle(String path) {
-        return bundle(path, 128);
+        return bundle(path, EsriTilePackageSpec.PACKET_SIZE);
     }
 
     public static Bundle bundle(String path, int packetSize) {
@@ -68,7 +74,8 @@ public final class TilePackageNames {
             return null;
         }
         String ext = file.substring(dot + 1).toLowerCase(Locale.ROOT);
-        if (!ext.equals("bundle") && !ext.equals("bundlx")) {
+        if (!ext.equals(EsriTilePackageSpec.BUNDLE_SUFFIX.substring(1))
+                && !ext.equals(EsriTilePackageSpec.BUNDLX_SUFFIX.substring(1))) {
             return null;
         }
         String body = file.substring(1, dot);
@@ -78,12 +85,13 @@ public final class TilePackageNames {
             return null;
         }
 
-        int multiple = packetSize > 0 ? packetSize : 128;
+        int multiple = packetSize > 0 ? packetSize : CompactCacheV2.PACKET_SIZE;
         int[] coordinates = splitRowColumn(body, multiple);
         if (coordinates == null) {
             return null;
         }
-        return new Bundle(level, coordinates[0], coordinates[1], ext.equals("bundlx"));
+        return new Bundle(level, coordinates[0], coordinates[1],
+                ext.equals(EsriTilePackageSpec.BUNDLX_SUFFIX.substring(1)));
     }
 
     /** 解析松散瓦片路径；无法识别时返回 {@code null}。 */

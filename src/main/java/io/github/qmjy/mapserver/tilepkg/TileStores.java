@@ -16,6 +16,10 @@
 
 package io.github.qmjy.mapserver.tilepkg;
 
+import io.github.qmjy.mapserver.spec.esri.CompactCacheV1;
+import io.github.qmjy.mapserver.spec.esri.CompactCacheV2;
+import io.github.qmjy.mapserver.spec.esri.EsriTilePackageSpec;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -48,13 +52,8 @@ interface TileStore {
 /** {@link TileStore} 工厂与实现集合。 */
 public final class TileStores {
 
-    /** bundle 索引固定为 128×128 个条目。 */
-    private static final int BUNDLE_DIM = 128;
-    private static final int V2_HEADER = 64;
-    private static final long V2_INDEX_SIZE = 8L * BUNDLE_DIM * BUNDLE_DIM;
-    private static final long V2_DATA_START = V2_HEADER + V2_INDEX_SIZE;
-    private static final int V1_INDEX_HEADER = 16;
-    private static final int V1_INDEX_ENTRY = 5;
+    /** bundle 索引固定为 128×128 个条目（Esri/tile-package-spec）。 */
+    private static final int BUNDLE_DIM = EsriTilePackageSpec.PACKET_SIZE;
     private static final long SMALL_BUNDLE_LIMIT = 32L * 1024 * 1024;
     private static final int BUNDLE_CACHE_SIZE = 4;
 
@@ -169,8 +168,10 @@ public final class TileStores {
             if (entry == null) {
                 return null;
             }
-            int index = (y - bundleKey.baseRow()) * packetSize + (x - bundleKey.baseCol());
-            if (index < 0 || index >= BUNDLE_DIM * BUNDLE_DIM) {
+            int index = packetSize == CompactCacheV2.PACKET_SIZE
+                    ? CompactCacheV2.indexOf(y, x, bundleKey.baseRow(), bundleKey.baseCol())
+                    : (y - bundleKey.baseRow()) * packetSize + (x - bundleKey.baseCol());
+            if (index < 0 || index >= CompactCacheV2.INDEX_ENTRIES) {
                 return null;
             }
             byte[] all = bytes.get(entry);
@@ -181,33 +182,33 @@ public final class TileStores {
         }
 
         private byte[] fromBytes(byte[] all, int index) {
-            long indexPos = V2_HEADER + 8L * index;
-            if (indexPos + 8 > all.length) {
+            long indexPos = CompactCacheV2.indexPosition(index);
+            if (indexPos + CompactCacheV2.RECORD_SIZE > all.length) {
                 return null;
             }
-            long record = readLe64(all, (int) indexPos);
-            long size = record >>> 40;
-            long offset = record & 0xFF_FFFF_FFFFL;
-            if (size <= 0 || offset < V2_DATA_START || offset + size > all.length) {
+            long record = CompactCacheV2.readRecord(all, (int) indexPos);
+            long size = CompactCacheV2.sizeOf(record);
+            long offset = CompactCacheV2.offsetOf(record);
+            if (!CompactCacheV2.isValid(record, all.length)) {
                 return null;
             }
             return Arrays.copyOfRange(all, (int) offset, (int) (offset + size));
         }
 
         private byte[] fromStream(ZipEntry entry, int index) throws IOException {
-            long indexPos = V2_HEADER + 8L * index;
+            long indexPos = CompactCacheV2.indexPosition(index);
             long record;
             try (InputStream in = archive.stream(entry)) {
                 in.skipNBytes(indexPos);
-                byte[] raw = in.readNBytes(8);
-                if (raw.length < 8) {
+                byte[] raw = in.readNBytes(CompactCacheV2.RECORD_SIZE);
+                if (raw.length < CompactCacheV2.RECORD_SIZE) {
                     return null;
                 }
-                record = readLe64(raw, 0);
+                record = CompactCacheV2.readRecord(raw, 0);
             }
-            long size = record >>> 40;
-            long offset = record & 0xFF_FFFF_FFFFL;
-            if (size <= 0 || size > Integer.MAX_VALUE || offset < V2_DATA_START) {
+            long size = CompactCacheV2.sizeOf(record);
+            long offset = CompactCacheV2.offsetOf(record);
+            if (!CompactCacheV2.isValid(record, entry.getSize())) {
                 return null;
             }
             try (InputStream in = archive.stream(entry)) {
@@ -256,39 +257,42 @@ public final class TileStores {
             if (indexEntry == null || bundleEntry == null) {
                 return null;
             }
-            // V1 的 bundlx 是 column-major：先按列递增，再按行递增。
-            int index = (x - bundleKey.baseCol()) * packetSize + (y - bundleKey.baseRow());
-            if (index < 0 || index >= BUNDLE_DIM * BUNDLE_DIM) {
+            // V1 的 bundlx 是 column-major：先按列递增，再按行递增（CompactCacheV1.indexOf）。
+            int index = packetSize == CompactCacheV1.PACKET_SIZE
+                    ? CompactCacheV1.indexOf(y, x, bundleKey.baseRow(), bundleKey.baseCol())
+                    : (x - bundleKey.baseCol()) * packetSize + (y - bundleKey.baseRow());
+            if (index < 0 || index >= CompactCacheV1.INDEX_ENTRIES) {
                 return null;
             }
             byte[] bundlx = archive.read(indexEntry);
-            long at = V1_INDEX_HEADER + (long) index * V1_INDEX_ENTRY;
-            if (at + V1_INDEX_ENTRY > bundlx.length) {
+            long at = CompactCacheV1.indexPosition(index);
+            if (at + CompactCacheV1.INDEX_ENTRY_SIZE > bundlx.length) {
                 return null;
             }
-            long offset = readLe40(bundlx, (int) at);
+            long offset = CompactCacheV1.readOffset(bundlx, (int) at);
             if (offset <= 0) {
                 return null;
             }
 
             byte[] all = bytes.get(bundleEntry);
             if (all != null) {
-                if (offset + 4 > all.length) {
+                if (offset + CompactCacheV1.TILE_SIZE_PREFIX > all.length) {
                     return null;
                 }
-                long size = readLe32(all, (int) offset);
-                if (size <= 0 || offset + 4 + size > all.length) {
+                long size = CompactCacheV1.readTileSize(all, (int) offset);
+                if (size <= 0 || offset + CompactCacheV1.TILE_SIZE_PREFIX + size > all.length) {
                     return null;
                 }
-                return Arrays.copyOfRange(all, (int) (offset + 4), (int) (offset + 4 + size));
+                return Arrays.copyOfRange(all, (int) (offset + CompactCacheV1.TILE_SIZE_PREFIX),
+                        (int) (offset + CompactCacheV1.TILE_SIZE_PREFIX + size));
             }
             try (InputStream in = archive.stream(bundleEntry)) {
                 in.skipNBytes(offset);
-                byte[] header = in.readNBytes(4);
-                if (header.length < 4) {
+                byte[] header = in.readNBytes(CompactCacheV1.TILE_SIZE_PREFIX);
+                if (header.length < CompactCacheV1.TILE_SIZE_PREFIX) {
                     return null;
                 }
-                long size = readLe32(header, 0);
+                long size = CompactCacheV1.readTileSize(header, 0);
                 if (size <= 0 || size > Integer.MAX_VALUE) {
                     return null;
                 }
@@ -339,24 +343,4 @@ public final class TileStores {
         }
     }
 
-    private static long readLe64(byte[] data, int at) {
-        long value = 0;
-        for (int i = 7; i >= 0; i--) {
-            value = (value << 8) | (data[at + i] & 0xFFL);
-        }
-        return value;
-    }
-
-    private static long readLe40(byte[] data, int at) {
-        long value = 0;
-        for (int i = 4; i >= 0; i--) {
-            value = (value << 8) | (data[at + i] & 0xFFL);
-        }
-        return value;
-    }
-
-    private static long readLe32(byte[] data, int at) {
-        return (data[at] & 0xFFL) | ((data[at + 1] & 0xFFL) << 8)
-                | ((data[at + 2] & 0xFFL) << 16) | ((data[at + 3] & 0xFFL) << 24);
-    }
 }

@@ -1,0 +1,29 @@
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v3.5.9)
+
+2026-12-14T20:46:50.464+08:00  INFO 33940 --- [           main] io.github.qmjy.mapserver.Application     : Starting Application v1.0.1-SNAPSHOT using Java 21.0.2 with PID 33940 (F:\SourceCode\github\qmjy\Chilo\target\chilo-1.0.1-SNAPSHOT.jar started by 刘少锋 in F:\SourceCode\github\qmjy\Chilo)
+2026-12-14T20:46:50.466+08:00  INFO 33940 --- [           main] io.github.qmjy.mapserver.Application     : No active profile set, falling back to 1 default profile: "default"
+2026-12-14T20:46:51.638+08:00  INFO 33940 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 10103 (http)
+2026-12-14T20:46:51.649+08:00  INFO 33940 --- [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-14T20:46:51.649+08:00  INFO 33940 --- [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.50]
+2026-12-14T20:46:51.687+08:00  INFO 33940 --- [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2026-12-14T20:46:51.688+08:00  INFO 33940 --- [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 1170 ms
+2026-12-14T20:46:51.798+08:00  INFO 33940 --- [           main] i.g.q.m.service.FontLibraryService       : 扫描到 2 个内置字体库
+2026-12-14T20:46:52.091+08:00  INFO 33940 --- [           main] i.g.q.mapserver.config.ExecutorConfig    : 开启SpringBoot的线程池！
+2026-12-14T20:46:52.207+08:00  INFO 33940 --- [           main] o.s.b.a.w.s.WelcomePageHandlerMapping    : Adding welcome page template: index
+2026-12-14T20:46:52.260+08:00  INFO 33940 --- [           main] o.s.v.b.OptionalValidatorFactoryBean     : Failed to set up a Bean Validation provider: jakarta.validation.NoProviderFoundException: Unable to create a Configuration, because no Jakarta Bean Validation provider could be found. Add a provider like Hibernate Validator (RI) to your classpath.
+2026-12-14T20:46:52.738+08:00  INFO 33940 --- [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 10103 (http) with context path '/'
+2026-12-14T20:46:52.769+08:00  INFO 33940 --- [           main] io.github.qmjy.mapserver.Application     : Started Application in 2.695 seconds (process running for 3.11)
+2026-12-14T20:46:52.776+08:00  INFO 33940 --- [           main] i.g.q.m.c.DataSourceApplicationRunner    : Load boundary file: OSMB-China.geojson
+2026-12-14T20:46:56.802+08:00  INFO 33940 --- [io-10103-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-14T20:46:56.803+08:00  INFO 33940 --- [io-10103-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-14T20:46:56.805+08:00  INFO 33940 --- [io-10103-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 2 ms
+2026-12-14T20:47:00.028+08:00  INFO 33940 --- [   scheduling-1] .s.a.AnnotationAsyncExecutionInterceptor : More than one TaskExecutor bean found within the context, and none is named 'taskExecutor'. Mark one of them as primary or name it 'taskExecutor' (possibly as an alias) in order to use it for async processing: [asyncServiceExecutor, taskScheduler]
+2026-12-14T20:47:05.707+08:00  INFO 33940 --- [           main] i.g.qmjy.mapserver.MapServerDataCenter   : Try to load tile of tpk: Basemap_WGS_20241206.vtpk

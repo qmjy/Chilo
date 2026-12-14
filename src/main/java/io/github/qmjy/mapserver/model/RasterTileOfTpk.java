@@ -16,7 +16,7 @@
 
 package io.github.qmjy.mapserver.model;
 
-import io.github.qmjy.mapserver.spec.TileJSONV3;
+import io.github.qmjy.mapserver.spec.mapbox.TileJSONV3;
 import io.github.qmjy.mapserver.tilepkg.TilePackageMetadata;
 import io.github.qmjy.mapserver.tilepkg.TilePackageReader;
 import lombok.Data;
@@ -67,7 +67,7 @@ public class RasterTileOfTpk extends AbstractTile {
         tileJSON.setBounds(metadata.getWgs84Bounds());
         // 打包格式在本项目里统一按 TMS 行号对外服务（与 mbtiles / OpenLayers {-y} 一致）。
         tileJSON.setScheme("tms");
-        tileJSON.setCenter(metadata.defaultCenter());
+        tileJSON.setCenter(reader.suggestedCenter());
         return true;
     }
 

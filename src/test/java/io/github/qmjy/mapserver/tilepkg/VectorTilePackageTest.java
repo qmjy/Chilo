@@ -18,7 +18,7 @@ package io.github.qmjy.mapserver.tilepkg;
 
 import io.github.qmjy.mapserver.model.AbstractTile;
 import io.github.qmjy.mapserver.model.VectorTileOfTpk;
-import io.github.qmjy.mapserver.spec.TileJSON;
+import io.github.qmjy.mapserver.spec.mapbox.TileJSON;
 import io.github.qmjy.mapserver.util.VectorTileUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;

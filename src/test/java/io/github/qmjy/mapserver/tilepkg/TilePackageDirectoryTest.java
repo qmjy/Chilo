@@ -18,7 +18,7 @@ package io.github.qmjy.mapserver.tilepkg;
 
 import io.github.qmjy.mapserver.MapServerDataCenter;
 import io.github.qmjy.mapserver.model.AbstractTile;
-import io.github.qmjy.mapserver.spec.TileJSON;
+import io.github.qmjy.mapserver.spec.mapbox.TileJSON;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;

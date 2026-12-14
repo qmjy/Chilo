@@ -4,6 +4,10 @@
  * 统一两个预览页对 tiles.json（TileJSON）的解读，避免同一份元数据在
  * maplibre-vector.html 与 openlayers-vector.html 里被解析成两套不同的 URL。
  *
+ * 瓦片集元数据统一走 /api/tilesets/{name}/tiles.json（TileJSON）；
+ * .vtpk 数据源由 MapServerTilesetsRestController 返回包内 TileJSON，
+ * 额外带 style / glyphs / sprite / fonts，由 vtpkStyleOptions() 转成样式切换器选项。
+ *
  * 与后端约定（见 MapServerTilesetsRestController#getPbfOfMvtBytes）：
  *   · 带 .mbtiles / .vtpk / .tpk / .tpkx 后缀的是打包格式，按 TMS 的
  *     tile_row = y 查库，前端必须把 XYZ 的 y 翻转后请求；
@@ -120,7 +124,9 @@
             scheme: profile.scheme,
             minzoom: numberOr(data && data.minzoom, 0),
             maxzoom: numberOr(data && data.maxzoom, 22),
-            tileSize: 512,
+            // TileJSON.tileSize 优先（Esri vtpk 有 256 / 512 两种），缺失时沿用 512
+            tileSize: numberOr(data && data.tileSize, 0) > 0
+                ? numberOr(data.tileSize, 512) : 512,
             // 原 maplibre-vector.html 使用固定署名，这里保持默认不变；
             // OpenLayers 侧通过 opts.attribution 传入 tiles.json 自带署名
             attribution: opts.attribution || DEFAULT_ATTRIBUTION
@@ -185,6 +191,53 @@
         };
     }
 
+    /** 是否为 Esri vtpk 包（有 /api/tilesets/{name}/... 包内资源开放接口）。 */
+    function isVectorTilePackage(tilesetName) {
+        return /\.vtpk$/i.test(String(tilesetName || ''));
+    }
+
+    /**
+     * 所有瓦片集统一请求 /api/tilesets/{name}/tiles.json：
+     * vtpk 的 TileJSON 除常规字段外还带 glyphs / sprite / style / fonts，
+     * 让两个预览页用同一份包内资源渲染；非 vtpk 返回通用 TileJSON。
+     */
+    function metadataUrl(tilesetName) {
+        return '/api/tilesets/' + tilesetName + '/tiles.json';
+    }
+
+    /**
+     * 把 vtpk TileJSON 里的开放资源地址转成样式切换器可消费的选项。
+     * extraStyles 让「包内 Esri 原生样式」成为默认样式卡片：
+     * 只有它带了正确的 source-layer 名、字体栈与雪碧图 key，
+     * 通用 OpenMapTiles 样式对 vtpk 只会渲染出空图。
+     * schema 显式标注为 esri：vtpk 的 vector_layers 全是包内自有图层名，
+     * detectSchema() 只能判为 unknown，会让切换器误以为通用样式都兼容。
+     */
+    function vtpkStyleOptions(tilesetName, data) {
+        if (!isVectorTilePackage(tilesetName) || !data || (!data.style && !data.glyphs)) {
+            return {};
+        }
+        var entry = {
+            id: 'vtpk-native',
+            label: 'VTPK 内置样式',
+            schema: 'any',
+            url: data.style,
+            spriteUrl: data.sprite,
+            theme: 'light',
+            glow: '#70CBFF',
+            credit: 'Esri 包内样式 / ' + tilesetName,
+            swatch: {land: '#f3f0e8', water: '#cfe3f2', road: '#ffffff'}
+        };
+        return {
+            schema: 'esri',
+            glyphs: data.glyphs,
+            spriteUrl: data.sprite,
+            fontNames: Array.isArray(data.fonts) ? data.fonts : [],
+            extraStyles: [entry],
+            defaultStyleId: entry.id
+        };
+    }
+
     return {
         PACKAGED_EXTENSIONS: PACKAGED_EXTENSIONS,
         DEFAULT_ATTRIBUTION: DEFAULT_ATTRIBUTION,
@@ -195,6 +248,9 @@
         buildSource: buildSource,
         getInitialView: getInitialView,
         toOlExtent: toOlExtent,
-        buildOlSourceOptions: buildOlSourceOptions
+        buildOlSourceOptions: buildOlSourceOptions,
+        isVectorTilePackage: isVectorTilePackage,
+        metadataUrl: metadataUrl,
+        vtpkStyleOptions: vtpkStyleOptions
     };
 });

@@ -20,7 +20,7 @@ import io.github.qmjy.mapserver.MapServerDataCenter;
 import io.github.qmjy.mapserver.config.AppConfig;
 import io.github.qmjy.mapserver.model.AbstractTile;
 import io.github.qmjy.mapserver.model.TilesViewModel;
-import io.github.qmjy.mapserver.spec.TileJSON;
+import io.github.qmjy.mapserver.spec.mapbox.TileJSON;
 import io.github.qmjy.mapserver.util.FileUtils;
 import io.github.qmjy.mapserver.util.SystemUtils;
 import jakarta.servlet.http.HttpServletRequest;
@@ -117,7 +117,7 @@ public class MapServerWebController extends BaseController {
         return "tile-service";
     }
 
-    /** tpk / tpkx 可能是栅格也可能是矢量，按 TileJSON.format 选择预览模板。 */
+    /** tpk、tpkx 可能是栅格也可能是矢量，按 TileJSON.format 选择预览模板。 */
     private static boolean isRasterFormat(String format) {
         if (format == null || format.isBlank()) {
             return false;

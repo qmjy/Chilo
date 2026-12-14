@@ -7,17 +7,18 @@
     <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no">
     <link href="/static/assets/openlayers/v9.2.4/ol.css" rel="stylesheet">
     <!-- 样式切换面板（与 MapLibre 页共用候选卡片样式）+ OpenLayers 控件皮肤 -->
-    <link id="chilo-style-switcher-css" href="/static/assets/chilo-style-switcher.css" rel="stylesheet">
-    <link href="/static/assets/chilo-ol-style-switcher.css" rel="stylesheet">
+    <!-- ?v=... 为共享脚本的一次性 cache-buster，详见 maplibre-vector.html 中的说明 -->
+    <link id="chilo-style-switcher-css" href="/static/assets/chilo-style-switcher.css?v=20261214" rel="stylesheet">
+    <link href="/static/assets/chilo-ol-style-switcher.css?v=20261214" rel="stylesheet">
 
     <script src="/static/assets/openlayers/v9.2.4/ol.js"></script>
     <!-- ol-mapbox-style 12.3.0：把 MapLibre Style 落为 ol 的 MVT 图层与样式函数 -->
-    <script src="/static/assets/chilo-olms-shim.js"></script>
+    <script src="/static/assets/chilo-olms-shim.js?v=20261214"></script>
     <script src="/static/assets/ol-mapbox-style/v12.3.0/olms.js"></script>
     <!-- TileJSON 解析 / 样式适配：与 maplibre-vector.html 完全同一份实现 -->
-    <script src="/static/assets/chilo-tile-source.js"></script>
-    <script src="/static/assets/chilo-style-switcher.js"></script>
-    <script src="/static/assets/chilo-ol-style-switcher.js"></script>
+    <script src="/static/assets/chilo-tile-source.js?v=20261214"></script>
+    <script src="/static/assets/chilo-style-switcher.js?v=20261214"></script>
+    <script src="/static/assets/chilo-ol-style-switcher.js?v=20261214"></script>
     <style>
         * {
             margin: 0;
@@ -57,9 +58,19 @@
 
     const TileSource = ChiloTileSource;
 
+    if (typeof TileSource.metadataUrl !== 'function' || typeof TileSource.vtpkStyleOptions !== 'function') {
+        // 与 maplibre-vector.html 一致：缓存了旧版共享脚本时给出可操作的提示
+        document.getElementById('map').innerHTML =
+            '<div style="padding:24px;font:14px sans-serif">chilo-tile-source.js 版本过旧，' +
+            '请强制刷新（Ctrl+F5）或清理本站缓存后重试。</div>';
+        throw new Error('chilo-tile-source.js 版本过旧，请强制刷新浏览器缓存');
+    }
+
     function showMap(tilesetName, result) {
         const hostUrl = `${window.location.protocol}//${window.location.host}`;
         const profile = TileSource.getProfile(tilesetName, result);
+        // vtpk 包内资源（字体 / 雪碧图 / 原生样式）来自 /api/tilesets/{name} 开放接口
+        const vtpkOptions = TileSource.vtpkStyleOptions(tilesetName, result);
 
         /*
          * 不写 bounds：scheme=tms 时 ol-mapbox-style 会把 {y} 换成 {-y}，
@@ -105,9 +116,8 @@
         map.addControl(new ol.control.FullScreen());
         map.addControl(new ol.control.ScaleLine());
 
-        const defaultStyleId = profile.isDirectory
-            ? 'debug'
-            : (profile.isShortbread ? 'versatiles' : 'blue');
+        const defaultStyleId = vtpkOptions.defaultStyleId
+            || (profile.isDirectory ? 'debug' : (profile.isShortbread ? 'versatiles' : 'blue'));
 
         ChiloOlStyleSwitcher.create({
             map: map,
@@ -119,7 +129,11 @@
             hostUrl: hostUrl,
             ol: ol,
             olms: window.olms,
-            defaultStyleId: defaultStyleId
+            defaultStyleId: defaultStyleId,
+            schema: vtpkOptions.schema,
+            glyphs: vtpkOptions.glyphs,
+            extraStyles: vtpkOptions.extraStyles,
+            fontNames: vtpkOptions.fontNames
         }).then(function (switcher) {
             window.chiloOlSwitcher = switcher;
             console.log('[OpenLayers] 样式引擎:', switcher.getEngine(),
@@ -147,7 +161,7 @@
     window.addEventListener("load", function () {
         const tilesetName = getTilesetName();
         document.title = `Openlayers矢量预览-${tilesetName}`;
-        fetch(`/api/tilesets/${tilesetName}/tiles.json`)
+        fetch(TileSource.metadataUrl(tilesetName))
             .then(response => {
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);

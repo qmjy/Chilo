@@ -19,7 +19,7 @@ package io.github.qmjy.mapserver;
 import com.graphhopper.GraphHopper;
 import io.github.qmjy.mapserver.config.AppConfig;
 import io.github.qmjy.mapserver.model.*;
-import io.github.qmjy.mapserver.spec.TileJSON;
+import io.github.qmjy.mapserver.spec.mapbox.TileJSON;
 import lombok.Getter;
 import lombok.Setter;
 import org.geotools.api.data.FileDataStore;

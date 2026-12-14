@@ -1,0 +1,3 @@
+
+DevTools listening on ws://127.0.0.1:9222/devtools/browser/5b57d397-5cae-4f02-923f-6f575380b345
+[14992:10340:1214/204319.243:ERROR:chrome\browser\extensions\external_registry_loader_win.cc:161] File D:\quark-cloud-drive\app-3.19.0\resources\assets\extensions\win32\main.crx for key Software\Google\Chrome\Extensions\golbdgciocipijcnkhfjbljaepchclbc does not exist or is not readable.

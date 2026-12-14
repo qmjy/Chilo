@@ -7,14 +7,17 @@
     <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no">
     <link href="/static/assets/maplibre-gl-js/v5.0.1/maplibre-gl.css" rel="stylesheet">
     <!-- 样式切换控件：视觉规范对齐 MapLibre 原生按钮，右下角图标 + 卡片浮层 -->
-    <link id="chilo-style-switcher-css" href="/static/assets/chilo-style-switcher.css" rel="stylesheet">
+    <!-- ?v=... 是一次性 cache-buster：旧版 JS 可能被浏览器启发式缓存，
+         页面内联脚本已更新时会出现 "TileSource.metadataUrl is not a function"。
+         此后服务端对 /static/** 返回 Cache-Control: no-cache，无需再手工改版本号。 -->
+    <link id="chilo-style-switcher-css" href="/static/assets/chilo-style-switcher.css?v=20261214" rel="stylesheet">
     <!-- 地图工具箱（与栅格预览页共用）：中心坐标 / 瓦片网格 / 定位 / 要素检查 -->
-    <link href="/static/assets/chilo-map-tools.css" rel="stylesheet">
+    <link href="/static/assets/chilo-map-tools.css?v=20261214" rel="stylesheet">
     <script src="/static/assets/maplibre-gl-js/v5.0.1/maplibre-gl.js"></script>
     <!-- 与 OpenLayers 预览页共用的 TileJSON 数据源描述 -->
-    <script src="/static/assets/chilo-tile-source.js"></script>
-    <script src="/static/assets/chilo-style-switcher.js"></script>
-    <script src="/static/assets/chilo-map-tools.js"></script>
+    <script src="/static/assets/chilo-tile-source.js?v=20261214"></script>
+    <script src="/static/assets/chilo-style-switcher.js?v=20261214"></script>
+    <script src="/static/assets/chilo-map-tools.js?v=20261214"></script>
     <style>
         body {
             margin: 0;
@@ -135,15 +138,30 @@
     const TileSource = ChiloTileSource;
     const getTileSourceProfile = TileSource.getProfile;
 
+    if (typeof TileSource.metadataUrl !== 'function' || typeof TileSource.vtpkStyleOptions !== 'function') {
+        // 浏览器 / 反向代理缓存了旧版 chilo-tile-source.js 时，给出可操作的提示，
+        // 而不是在下面的内联脚本里抛 "TileSource.metadataUrl is not a function"。
+        document.getElementById('map').innerHTML =
+            '<div style="padding:24px;font:14px sans-serif">chilo-tile-source.js 版本过旧，' +
+            '请强制刷新（Ctrl+F5）或清理本站缓存后重试。</div>';
+        throw new Error('chilo-tile-source.js 版本过旧，请强制刷新浏览器缓存');
+    }
+
     function showMap(tileName, result, profile) {
         const hostUrl = `${window.location.protocol}//${window.location.host}`;
+        // vtpk 的 /api/tilesets/{name}/tiles.json 会带上包内字体、雪碧图与原生样式的开放地址
+        const vtpkOptions = TileSource.vtpkStyleOptions(tileName, result);
 
         const source = TileSource.buildSource(tileName, result, profile, hostUrl, {
             // 原 maplibre-vector.html 传递 bounds，原 maplibre-pbf.html 不传
             includeBounds: !profile.isDirectory
         });
+        // 与 OpenLayers 预览页共用初始视图计算：优先 tiles.json 的 center，
+        // 避免先停在 [110,30] / z3（vtpk 低层级通常无瓦片）再延迟飞入造成的空白首屏
+        const initialView = TileSource.getInitialView(result, profile);
 
-        const glyphs = `${hostUrl}/api/fonts/{fontstack}/{range}.pbf`;
+        const glyphs = vtpkOptions.glyphs || `${hostUrl}/api/fonts/{fontstack}/{range}.pbf`;
+        const sprite = vtpkOptions.spriteUrl || `${hostUrl}/static/sprites/${profile.sprite}/sprite`;
         const map = new maplibregl.Map({
             container: 'map',
             attributionControl: false,
@@ -152,15 +170,17 @@
             style: {
                 "version": 8,
                 "name": "Chilo Map",
-                "sprite": `${hostUrl}/static/sprites/${profile.sprite}/sprite`,
+                "sprite": sprite,
                 "glyphs": glyphs,
                 "sources": {"osm-tiles": source},
                 "layers": []
             },
-            center: profile.center,
-            zoom: profile.zoom,
+            center: initialView.center,
+            zoom: initialView.zoom,
             hash: true
         });
+        // 便于在浏览器控制台核对当前 style / source / 瓦片请求
+        window.chiloMap = map;
 
         /**
          * 行政边界叠加。
@@ -285,24 +305,9 @@
             applyProvinceVisibility();
         }
 
-        /** 按 tiles.json 的 center 在 2 秒后飞入，兼容数组与字符串两种返回形式 */
-        function flyToMetadataCenter() {
-            const center = TileSource.normalizeCenter(result.center);
-            if (center) {
-                setTimeout(function () {
-                    map.flyTo({
-                        center: [center[0], center[1]],
-                        zoom: center[2],
-                        essential: true
-                    });
-                }, 2000);
-            } else {
-                console.log("no center set!");
-            }
-        }
-
-        // 默认样式：目录型沿用内置调试图层；打包型按 schema 用 blue / VersaTiles
-        const defaultStyleId = profile.isDirectory ? 'debug' : (profile.isShortbread ? 'versatiles' : 'blue');
+        // 默认样式：vtpk 用包内 Esri 原生样式；目录型沿用内置调试图层；其余打包型按 schema 用 blue / VersaTiles
+        const defaultStyleId = vtpkOptions.defaultStyleId
+            || (profile.isDirectory ? 'debug' : (profile.isShortbread ? 'versatiles' : 'blue'));
         ChiloStyleSwitcher.create({
             map: map,
             tilesetName: tileName,
@@ -310,7 +315,10 @@
             profile: profile,
             source: source,
             glyphs: glyphs,
+            schema: vtpkOptions.schema,
             defaultStyleId: defaultStyleId,
+            extraStyles: vtpkOptions.extraStyles,
+            fontNames: vtpkOptions.fontNames,
             onStyleLoad: mountOverlays
         }).catch(function (error) {
             // catalog / 字体接口异常时，至少保证页面不是空白
@@ -318,7 +326,7 @@
             map.setStyle({
                 version: 8,
                 name: 'Chilo Debug',
-                sprite: `${hostUrl}/static/sprites/streets/sprite`,
+                sprite: sprite,
                 glyphs: glyphs,
                 sources: {'osm-tiles': source},
                 layers: ChiloStyleSwitcher.DEBUG_LAYERS
@@ -328,7 +336,6 @@
 
         map.on('load', function () {
             mountOverlays(null);
-            flyToMetadataCenter();
         });
 
         map.on('zoom', applyProvinceVisibility);
@@ -414,7 +421,7 @@
     window.addEventListener("load", function () {
         const tilesetName = getTilesetName();
         document.title = `Maplibre矢量预览-${tilesetName}`;
-        fetch(`/api/tilesets/${tilesetName}/tiles.json`)
+        fetch(TileSource.metadataUrl(tilesetName))
             .then(response => {
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);

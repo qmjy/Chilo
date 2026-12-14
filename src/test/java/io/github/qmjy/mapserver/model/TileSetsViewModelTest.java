@@ -16,7 +16,7 @@
 
 package io.github.qmjy.mapserver.model;
 
-import io.github.qmjy.mapserver.spec.TileJSONV3;
+import io.github.qmjy.mapserver.spec.mapbox.TileJSONV3;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
