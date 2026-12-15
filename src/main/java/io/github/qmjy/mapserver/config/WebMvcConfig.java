@@ -20,6 +20,7 @@
 package io.github.qmjy.mapserver.config;
 
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.CacheControl;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
@@ -53,7 +54,11 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 //版本包自带静态资源
                 .addResourceLocations("classpath:/static/")
                 //用户上传的静态资源
-                .addResourceLocations("file:" + Paths.get(appConfig.getDataPath(), "assets") + File.separator);
+                .addResourceLocations("file:" + Paths.get(appConfig.getDataPath(), "assets") + File.separator)
+                // 共享 JS/CSS 随版本更新，浏览器必须每次带 If-Modified-Since 重新校验。
+                // 否则旧脚本会被启发式缓存（响应只有 Last-Modified、没有 Cache-Control），
+                // 新模板调用新增函数时就会抛 "TileSource.metadataUrl is not a function"。
+                .setCacheControl(CacheControl.noCache());
 
         // 站点图标放在 classpath 根目录（src/main/resources/favicon.ico），
         // 由于静态资源只映射了 /static/**，这里单独把 /favicon.ico 指过去，

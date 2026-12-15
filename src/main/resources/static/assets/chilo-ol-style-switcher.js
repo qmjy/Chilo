@@ -97,6 +97,7 @@
     function schemaLabel(schema) {
         if (schema === 'openmaptiles') return 'OpenMapTiles';
         if (schema === 'shortbread') return 'Shortbread';
+        if (schema === 'esri') return 'Esri VTPK';
         return '未知 schema';
     }
 
@@ -222,12 +223,13 @@
         }
 
         function spriteUrl(entry) {
-            return absolutize(SPRITE_BASE + (entry.sprite || 'streets') + '/sprite');
+            return entry.spriteUrl ? absolutize(entry.spriteUrl)
+                : absolutize(SPRITE_BASE + (entry.sprite || 'streets') + '/sprite');
         }
 
         function rawFor(entry) {
             if (entry.builtin === 'debug') return Promise.resolve(clone(adapter.DEBUG_LAYERS));
-            return fetchJson(STYLE_BASE + entry.file);
+            return fetchJson(entry.url ? absolutize(entry.url) : STYLE_BASE + entry.file);
         }
 
         function adapt(raw, entry) {
@@ -531,26 +533,23 @@
         return fetchJson(CATALOG_URL)
             .then(function (data) {
                 catalog = data;
-                entries = (data.styles || []).slice();
+                entries = (data.styles || []).slice().concat(options.extraStyles || []);
                 if (!entries.length) throw new Error('catalog.json 中没有样式');
-                schema = adapter.detectSchema(options.data);
+                schema = options.schema || adapter.detectSchema(options.data);
                 return fetchJson(FONT_ENDPOINT).catch(function () { return []; });
             })
             .then(function (fonts) {
-                resolver = adapter.buildFontResolver(fonts);
+                resolver = adapter.buildFontResolver(options.fontNames && options.fontNames.length
+                    ? options.fontNames : fonts);
                 map.addControl(new ol.control.Control({element: buildUiElement()}));
 
                 var saved = readStore(STORAGE_PREFIX + options.tilesetName);
-                selectedId = adapter.resolveStyleId(saved || adapter.AUTO_ID,
-                    entries, options.defaultStyleId);
+                // 与 MapLibre 侧共用兼容判定：历史选择不兼容当前数据时回到默认样式
+                var initialId = adapter.resolveInitialStyleId(saved, entries,
+                    options.defaultStyleId, schema);
+                selectedId = adapter.resolveStyleId(initialId, entries, options.defaultStyleId);
                 renderCards();
-
-                if (saved && find(saved) && !isCompatible(find(saved)) && !showAll) {
-                    showAll = true;
-                    if (ui.showAll) ui.showAll.checked = true;
-                    renderCards();
-                }
-                return apply(saved || adapter.AUTO_ID);
+                return apply(initialId);
             })
             .then(function () {
                 return {

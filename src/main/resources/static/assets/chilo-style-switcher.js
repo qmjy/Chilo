@@ -117,6 +117,25 @@
     }
 
     /**
+     * 首屏样式：localStorage 记住的样式只有在与当前数据 schema 兼容时才能沿用。
+     * Esri vtpk 的 source-layer 全是包内自有图层名，OpenMapTiles / Shortbread
+     * 样式对它渲染不出任何要素（只剩背景色，看起来就是「底图不显示」）；
+     * 这类历史选择必须回到 defaultStyleId（vtpk 即包内原生样式）。
+     * 用户主动勾选「显示全部」后手工切换不受此限制，apply() 不做兼容校验。
+     */
+    function resolveInitialStyleId(saved, entries, defaultStyleId, schema) {
+        var list = Array.isArray(entries) ? entries : [];
+        for (var i = 0; i < list.length; i++) {
+            var entry = list[i];
+            if (saved && entry && entry.id === saved &&
+                (entry.schema === 'any' || schema === 'unknown' || entry.schema === schema)) {
+                return saved;
+            }
+        }
+        return resolveStyleId(AUTO_ID, entries, defaultStyleId);
+    }
+
+    /**
      * MapLibre GL JS 5 对「直接以 JSON 对象传给 setStyle」的样式要求 sprite / glyphs
      * 是绝对 URL；相对路径会抛 "Invalid sprite URL ... must be absolute" 并丢图标。
      * 这里统一补齐 origin（Node 单测环境没有 location，保持原值便于断言）。
@@ -287,6 +306,7 @@
     function schemaLabel(schema) {
         if (schema === 'openmaptiles') return 'OpenMapTiles';
         if (schema === 'shortbread') return 'Shortbread';
+        if (schema === 'esri') return 'Esri VTPK';
         return '未知 schema';
     }
 
@@ -318,6 +338,8 @@
      *   profile        {Object}         getTileSourceProfile 的结果（scheme/format/...）
      *   source         {Object}         本地 vector source 定义
      *   defaultStyleId {string}         首屏默认样式 id（由页面按数据源 schema 计算）
+     *   schema         {string}         可选，显式的数据 schema（vtpk 传 'esri'），
+     *                                   缺省时由 detectSchema(data) 推断
      *   onStyleLoad    {Function}       每次 style.load 触发，用于重建自定义叠加层
      *   glyphs         {string}         可选，默认 /api/fonts/{fontstack}/{range}.pbf
      * @returns {Promise<Object>} {apply, getActiveStyle, getCatalog, getSchema}
@@ -348,7 +370,9 @@
         }
 
         function spriteUrl(entry) {
-            return SPRITE_BASE + (entry.sprite || 'streets') + '/sprite';
+            // vtpk 包内样式卡自带绝对雪碧图地址（/api/tilesets/{name}/sprites/sprite）
+            return entry.spriteUrl ? absolutize(entry.spriteUrl)
+                : SPRITE_BASE + (entry.sprite || 'streets') + '/sprite';
         }
 
         function setPanelOpen(open) {
@@ -572,7 +596,8 @@
 
         function rawFor(entry) {
             if (entry.builtin === 'debug') return Promise.resolve(clone(DEBUG_LAYERS));
-            return fetchJson(STYLE_BASE + entry.file);
+            // 动态样式（VTPK 包内原生样式）用完整地址，静态样式仍从 /static/styles 取
+            return fetchJson(entry.url ? absolutize(entry.url) : STYLE_BASE + entry.file);
         }
 
         /**
@@ -618,13 +643,16 @@
         return fetchJson(CATALOG_URL)
             .then(function (data) {
                 catalog = data;
-                entries = (data.styles || []).slice();
+                entries = (data.styles || []).slice().concat(options.extraStyles || []);
                 if (!entries.length) throw new Error('catalog.json 中没有样式');
-                schema = detectSchema(options.data);
+                schema = options.schema || detectSchema(options.data);
                 return fetchJson(FONT_ENDPOINT).catch(function () { return []; });
             })
             .then(function (fonts) {
-                resolver = buildFontResolver(fonts);
+                // vtpk 的样式引用包内字体栈（Arial Bold / PMingLiU Regular ...），
+                // 用包内字体名解析 text-font 才能命中 /api/tilesets/{name}/fonts 的字形。
+                resolver = buildFontResolver(options.fontNames && options.fontNames.length
+                    ? options.fontNames : fonts);
                 injectCss();
                 map.addControl(createControl(), 'bottom-right');
                 // 右下角控件容器默认与经纬度输入框同为 z-index:2，窄屏浮层会被输入框盖住；
@@ -633,17 +661,11 @@
                     ui.root.parentElement.style.zIndex = '3';
                 }
                 var saved = readStore(STORAGE_PREFIX + options.tilesetName);
-                // 'auto' / 失效的历史 id 统一解析成真实条目，首屏即高亮实际生效的样式卡片
-                selectedId = resolveStyleId(saved || AUTO_ID, entries, options.defaultStyleId);
+                // 'auto' / 失效的历史 id / 与当前数据不兼容的历史选择，统一回到实际默认样式
+                var initialId = resolveInitialStyleId(saved, entries, options.defaultStyleId, schema);
+                selectedId = resolveStyleId(initialId, entries, options.defaultStyleId);
                 renderCards();
-
-                if (saved && find(saved) && !isCompatible(find(saved)) && !showAll) {
-                    // 之前选过不兼容样式：自动展开列表，避免选中卡片无法显示
-                    showAll = true;
-                    if (ui.showAll) ui.showAll.checked = true;
-                    renderCards();
-                }
-                return apply(saved || AUTO_ID);
+                return apply(initialId);
             })
             .then(function () {
                 return {
@@ -663,6 +685,7 @@
         AUTO_ID: AUTO_ID,
         DEBUG_LAYERS: DEBUG_LAYERS,
         resolveStyleId: resolveStyleId,
+        resolveInitialStyleId: resolveInitialStyleId,
         detectSchema: detectSchema,
         buildFontResolver: buildFontResolver,
         normalizeFontValue: normalizeFontValue,

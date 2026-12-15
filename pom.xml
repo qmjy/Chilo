@@ -55,8 +55,6 @@
     <properties>
         <java.version>21</java.version>
         <geotools.version>33.2</geotools.version>
-        <arcgis.version>200.6.0</arcgis.version>
-        <javafx.version>17.0.18</javafx.version>
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -229,28 +227,6 @@
         </dependency>
 
         <dependency>
-            <groupId>com.esri.arcgisruntime</groupId>
-            <artifactId>arcgis-java</artifactId>
-            <version>${arcgis.version}</version>
-        </dependency>
-
-        <dependency>
-            <groupId>org.openjfx</groupId>
-            <artifactId>javafx-controls</artifactId>
-            <version>${javafx.version}</version>
-            <scope>compile</scope>
-        </dependency>
-
-        <dependency>
-            <groupId>org.openjfx</groupId>
-            <artifactId>javafx-graphics</artifactId>
-            <version>${javafx.version}</version>
-            <!-- 如果是linux服务器运行，则打开此注释 -->
-            <!-- <classifier>linux</classifier> -->
-            <scope>compile</scope>
-        </dependency>
-
-        <dependency>
             <groupId>org.projectlombok</groupId>
             <artifactId>lombok</artifactId>
             <scope>provided</scope>
@@ -285,41 +261,6 @@
 
     <build>
         <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-dependency-plugin</artifactId>
-                <version>3.1.1</version>
-                <executions>
-                    <execution>
-                        <id>unpack-arcgis-resources</id>
-                        <phase>generate-resources</phase>
-                        <goals>
-                            <goal>unpack</goal>
-                        </goals>
-                        <configuration>
-                            <artifactItems>
-                                <artifactItem>
-                                    <groupId>com.esri.arcgisruntime</groupId>
-                                    <artifactId>arcgis-java-resources</artifactId>
-                                    <version>${arcgis.version}</version>
-                                    <type>zip</type>
-                                    <outputDirectory>${project.basedir}</outputDirectory>
-                                    <overWrite>true</overWrite>
-                                </artifactItem>
-                                <artifactItem>
-                                    <groupId>com.esri.arcgisruntime</groupId>
-                                    <artifactId>arcgis-java-jnilibs</artifactId>
-                                    <version>${arcgis.version}</version>
-                                    <type>zip</type>
-                                    <outputDirectory>${project.basedir}</outputDirectory>
-                                    <overWrite>true</overWrite>
-                                </artifactItem>
-                            </artifactItems>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-
             <!-- 构建时把工程根目录下的 logo.png 直接复制到编译产物目录
                  target/classes/static（即 classpath:/static/），供页面通过 /static/logo.png 访问。
                  只写入 target，不写入 src/main/resources，避免污染源码树 / git 工作区 -->

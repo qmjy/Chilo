@@ -7,6 +7,9 @@
     <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no">
     <link href="/static/assets/openlayers/v9.2.4/ol.css" rel="stylesheet">
     <script src="/static/assets/openlayers/v9.2.4/ol.js"></script>
+    <!-- 与 MapLibre 预览页共用同一份 TileJSON 解读（scheme / center / bounds） -->
+    <!-- ?v=... 为共享脚本的一次性 cache-buster，详见 maplibre-vector.html 中的说明 -->
+    <script src="/static/assets/chilo-tile-source.js?v=20261214"></script>
     <style>
         * {
             margin: 0;
@@ -26,20 +29,27 @@
 <script>
 
     function showMap(tileName, result) {
-        const hostUrl = `${window.location.protocol}//${window.location.host}`
-        const center = JSON.parse(result.center);
+        const hostUrl = `${window.location.protocol}//${window.location.host}`;
+        const profile = ChiloTileSource.getProfile(tileName, result);
+        const view = ChiloTileSource.getInitialView(result, profile);
+        const format = (result && result.format) || 'png';
+        // 后端对打包格式按 TMS 行号服务，scheme=tms 时 OL 用 {-y} 翻转；xyz 时直接用 {y}。
+        // 注意：scheme=tms 时不能给 tileGrid 设 extent，否则 OL 的 {-y} 会算出负数行号。
+        const yToken = profile.scheme === 'tms' ? '{-y}' : '{y}';
 
         const map = new ol.Map({
             layers: [
                 new ol.layer.Tile({
                     source: new ol.source.XYZ({
-                        url: `${hostUrl}/api/tilesets/${tileName}/{z}/{x}/{-y}.${result.format}`
+                        url: `${hostUrl}/api/tilesets/${tileName}/{z}/{x}/${yToken}.${format}`,
+                        minZoom: Number.isFinite(Number(result.minzoom)) ? Number(result.minzoom) : 0,
+                        maxZoom: Number.isFinite(Number(result.maxzoom)) ? Number(result.maxzoom) : 22
                     })
                 })
             ],
             view: new ol.View({
-                center: ol.proj.fromLonLat([center[0], center[1]]),
-                zoom: center[2],
+                center: ol.proj.fromLonLat(view.center),
+                zoom: view.zoom,
                 projection: 'EPSG:3857'
             }),
             target: 'map'

@@ -51,4 +51,30 @@ public class VectorTileOfTpkTest {
     public void returnsNullWhenFormatIsMissing() throws Exception {
         assertNull(VectorTileOfTpk.parseTileFormat(objectMapper.readTree("{\"tileInfo\":{}}")));
     }
+
+    @Test
+    public void fallsBackToTileInfoFormatWhenTilesArrayIsEmpty() throws Exception {
+        String rootJson = "{\"tiles\":[],\"tileInfo\":{\"format\":\"MVT\"}}";
+        assertEquals("mvt", VectorTileOfTpk.parseTileFormat(objectMapper.readTree(rootJson)));
+    }
+
+    @Test
+    public void ignoresQueryStringInTilesTemplate() throws Exception {
+        String rootJson = "{\"tiles\":[\"tile/{z}/{y}/{x}.pbf?token=abc\"],\"tileInfo\":{}}";
+        assertEquals("pbf", VectorTileOfTpk.parseTileFormat(objectMapper.readTree(rootJson)));
+    }
+
+    @Test
+    public void usesFirstUsableTilesTemplate() throws Exception {
+        String rootJson = "{\"tiles\":[\"p12/tile/{z}/{y}/{x}\",\"tile/{z}/{y}/{x}.PBF\"]}";
+        assertEquals("pbf", VectorTileOfTpk.parseTileFormat(objectMapper.readTree(rootJson)));
+    }
+
+    @Test
+    public void extensionOfHandlesEdgeCases() {
+        assertEquals("mvt", VectorTileOfTpk.extensionOf("tile/{z}/{y}/{x}.mvt"));
+        assertNull(VectorTileOfTpk.extensionOf("tile/{z}/{y}/{x}"));
+        assertNull(VectorTileOfTpk.extensionOf("tile/{z}/{y}/{x}."));
+        assertNull(VectorTileOfTpk.extensionOf("tile/{z}/{y}/{x}.pbf/gzip"));
+    }
 }

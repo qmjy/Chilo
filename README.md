@@ -6,7 +6,7 @@
 > 寓意：将蜿蜒的江河道路比作“青罗带”，非常形象地描绘了地图上的线性要素，名字清新雅致，富有艺术感。
 
 青罗地图旨在提供地图服务能力，为私有化地图部署提供解决方案。  
-项目主要支持mbtiles、tpk格式的地图数据，项目启动后可以通过 http://localhost:10101/ 查看系统页面。
+项目主要支持mbtiles、tpk/tpkx、vtpk格式的地图数据，项目启动后可以通过 http://localhost:10101/ 查看系统页面。
 
 ## 特性列表
 
@@ -37,10 +37,6 @@
 ```bash
 git clone git@github.com:qmjy/Chilo.git
 ```
-
-进入到代码目录执行命令编码源码：
-
-> 注意：如果您的目标运行环境为linux，则需要修改pom.xml中的javafx-graphics依赖的classifier为linux，并且确保目标操作系统安装有`mesa-libGL`组件。
 
 ```bash
 cd Chilo
@@ -109,6 +105,8 @@ data
 参考：https://github.com/teamapps-org/maplibre-gl-styles
 
 > 当前项目已经整合部分主题样式到地图预览界面，可按需查看。
+> tpk / tpkx / vtpk 依据 [Esri/tile-package-spec](https://github.com/Esri/tile-package-spec) 与 [Esri/raster-tiles-compactcache](https://github.com/Esri/raster-tiles-compactcache) 开放规范解析，
+> 使用 JDK zip + GeoTools 读取 conf.xml / root.json 与 Compact Cache V1/V2 bundle，坐标系换算由 GeoTools 完成，支持X86和ARM架构。
 
 
 ### 资源下载

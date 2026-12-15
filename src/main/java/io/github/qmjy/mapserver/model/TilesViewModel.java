@@ -16,9 +16,9 @@
 
 package io.github.qmjy.mapserver.model;
 
-import io.github.qmjy.mapserver.spec.TileJSON;
-import io.github.qmjy.mapserver.spec.TileJSONV2;
-import io.github.qmjy.mapserver.spec.TileJSONV3;
+import io.github.qmjy.mapserver.spec.mapbox.TileJSON;
+import io.github.qmjy.mapserver.spec.mapbox.TileJSONV2;
+import io.github.qmjy.mapserver.spec.mapbox.TileJSONV3;
 import lombok.Getter;
 
 import java.io.File;

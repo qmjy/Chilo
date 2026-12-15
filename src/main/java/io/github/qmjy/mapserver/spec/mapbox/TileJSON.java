@@ -1,11 +1,40 @@
-package io.github.qmjy.mapserver.spec;
+/*
+ * Copyright (c) 2023 QMJY.
+ *
+ *  Licensed under the Apache License, Version 2.0 (the "License");
+ *  you may not use this file except in compliance with the License.
+ *  You may obtain a copy of the License at
+ *
+ *        https://www.apache.org/licenses/LICENSE-2.0
+ *
+ *  Unless required by applicable law or agreed to in writing, software
+ *  distributed under the License is distributed on an "AS IS" BASIS,
+ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *  See the License for the specific language governing permissions and
+ *  limitations under the License.
+ */
+
+package io.github.qmjy.mapserver.spec.mapbox;
 
 import lombok.Data;
 
 import java.util.List;
 
+/**
+ * Mapbox {@code TileJSON} 协议的公共字段。
+ *
+ * <p>规范：<a href="https://github.com/mapbox/tilejson-spec/tree/master/3.0.0">TileJSON 3.0.0</a>
+ * （{@link #SPEC_URL}）。具体版本由 {@link TileJSONV2} / {@link TileJSONV3} 补充
+ * {@code tilejson} 版本字段。</p>
+ *
+ * @see <a href="https://github.com/mapbox/tilejson-spec">mapbox/tilejson-spec</a>
+ */
 @Data
 public class TileJSON {
+
+    /** 本类依据的规范文档地址。 */
+    public static final String SPEC_URL = "https://github.com/mapbox/tilejson-spec/tree/master/3.0.0";
+
     /**
      * OPTIONAL. String. Default: null.
      * A name describing the set of tiles. The name can contain any legal character. Implementations SHOULD NOT interpret the name as HTML.
@@ -59,7 +88,7 @@ public class TileJSON {
     private int maxzoom;
 
     /**
-     * OPTIONAL. Default: []. An array of interactivity endpoints. {z}, {x} and {y} are replaced with the corresponding integers.
+     * OPTIONAL. Array. Default: []. An array of interactivity endpoints. {z}, {x} and {y} are replaced with the corresponding integers.
      * If multiple endpoints are specified, clients may use any combination of endpoints.
      * All endpoints MUST return the same content for the same URL.
      * If the array doesn't contain any entries, interactivity is not supported for this tileset.
@@ -79,6 +108,7 @@ public class TileJSON {
     private float[] bounds;
 
 
+    /** OPTIONAL. Array. 3.0.0 的 {@code vector_layers}，见 {@link VectorLayer}。 */
     private List<VectorLayer> vector_layers;
 
     /**

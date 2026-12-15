@@ -1,76 +1,74 @@
+/*
+ * Copyright (c) 2023 QMJY.
+ *
+ *  Licensed under the Apache License, Version 2.0 (the "License");
+ *  you may not use this file except in compliance with the License.
+ *  You may obtain a copy of the License at
+ *
+ *        https://www.apache.org/licenses/LICENSE-2.0
+ *
+ *   Unless required by applicable law or agreed to in writing, software
+ *  distributed under the License is distributed on an "AS IS" BASIS,
+ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *  See the License for the specific language governing permissions and
+ *  limitations under the License.
+ */
+
 package io.github.qmjy.mapserver.model;
 
-import com.esri.arcgisruntime.ArcGISRuntimeException;
-import com.esri.arcgisruntime.arcgisservices.TileInfo;
-import com.esri.arcgisruntime.data.TileCache;
-import com.esri.arcgisruntime.geometry.Envelope;
-import com.esri.arcgisruntime.loadable.LoadStatus;
-import io.github.qmjy.mapserver.spec.TileJSONV3;
+import io.github.qmjy.mapserver.spec.mapbox.TileJSONV3;
+import io.github.qmjy.mapserver.tilepkg.TilePackageMetadata;
+import io.github.qmjy.mapserver.tilepkg.TilePackageReader;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
 import java.io.File;
 
+/**
+ * 栅格瓦片包（tpk / tpkx）。
+ *
+ * <p>依据 Esri/tile-package-spec 与 Esri/raster-tiles-compactcache 的开放规范，
+ * 用 JDK zip + GeoTools 解析 conf.xml/root.json 与 Compact Cache V1/V2 bundle，
+ * 不再依赖 arcgis-java（含本地 JNI 库，且不支持 ARM）。</p>
+ */
 @EqualsAndHashCode(callSuper = true)
 @Data
 public class RasterTileOfTpk extends AbstractTile {
-    private TileCache tileCache;
+
+    private TilePackageReader reader;
     private boolean loaded = false;
 
     public RasterTileOfTpk(File tpk) {
         super(tpk.getAbsolutePath());
         this.fileLength = tpk.length();
-
-        this.tileCache = new TileCache(tpk.getAbsolutePath());
-        this.tileCache.loadAsync();
-        this.tileCache.addDoneLoadingListener(() -> {
-            if (tileCache.getLoadStatus() == LoadStatus.LOADED) {
-                logger.error("The tpk file is loaded: {}", tpk.getName());
-                if (loadMetadata()) {
-                    this.valid = true;
-                }
-            } else if (tileCache.getLoadStatus() == LoadStatus.FAILED_TO_LOAD) {
-                ArcGISRuntimeException error = tileCache.getLoadError();
-                if (error != null) {
-                    logger.error("{} 加载失败原因: {}", tpk.getName(), error.getMessage());
-                } else {
-                    logger.error("加载失败，但未捕获到具体的错误对象。");
-                }
-            } else {
-                logger.error("Load tpk failed: {}", tpk.getAbsolutePath());
-            }
-            this.loaded = true;
-        });
+        try {
+            this.reader = TilePackageReader.open(tpk, false);
+            this.valid = loadMetadata();
+            logger.info("The tpk file is loaded: {}", tpk.getName());
+        } catch (Exception e) {
+            logger.error("Load tpk failed: {} ({})", tpk.getAbsolutePath(), e.getMessage());
+            this.valid = false;
+        }
+        // 解析全部同步完成，保留该标记只是为了兼容原有扫描逻辑。
+        this.loaded = true;
     }
 
     @Override
     public boolean loadMetadata() {
         this.tileJSON = new TileJSONV3();
-        try {
-            TileInfo tileInfo = tileCache.getTileInfo();
-            tileJSON.setFormat(convertTileFormat(tileInfo.getFormat()));
-            tileJSON.setMinzoom(tileInfo.getLevelsOfDetail().getFirst().getLevel());
-            tileJSON.setMaxzoom(tileInfo.getLevelsOfDetail().getLast().getLevel());
-
-            Envelope fullExtent = tileCache.getFullExtent();
-            tileJSON.setBounds(new float[]{(float) fullExtent.getXMin(), (float) fullExtent.getYMin(), (float) fullExtent.getXMax(), (float) fullExtent.getYMax()});
-            return true;
-        } catch (RuntimeException e) {
-            logger.error("Read tpk failed: {}", e.getMessage());
+        if (reader == null || reader.isClosed()) {
             return false;
         }
-    }
-
-    private String convertTileFormat(TileInfo.ImageFormat format) {
-        return switch (format) {
-            case TileInfo.ImageFormat.PNG, TileInfo.ImageFormat.PNG8, TileInfo.ImageFormat.PNG24, TileInfo.ImageFormat.PNG32 -> "png";
-            case TileInfo.ImageFormat.JPG -> "jpg";
-            // 指切片中可能包含不同格式的数据类型（例如某些区域为有损压缩，某些为无损压缩）。可能部分区域为 JPEG（基础底图），部分为 PNG（带透明度的叠加图层）。例如影像地图
-            case TileInfo.ImageFormat.MIXED -> "jpg";
-            //LERC（Limited Error Raster Compression）：是一种高效的压缩编码，特别适用于浮点型栅格数据（如高程、遥感影像等），它能在控制最大误差的同时实现高压缩比。
-            case TileInfo.ImageFormat.LERC -> "tif";
-            default -> "unknown";
-        };
+        TilePackageMetadata metadata = reader.metadata();
+        tileJSON.setName(metadata.getName());
+        tileJSON.setFormat(metadata.getTileFormat());
+        tileJSON.setMinzoom(metadata.getMinZoom());
+        tileJSON.setMaxzoom(metadata.getMaxZoom());
+        tileJSON.setBounds(metadata.getWgs84Bounds());
+        // 打包格式在本项目里统一按 TMS 行号对外服务（与 mbtiles / OpenLayers {-y} 一致）。
+        tileJSON.setScheme("tms");
+        tileJSON.setCenter(reader.suggestedCenter());
+        return true;
     }
 
     @Override
@@ -80,22 +78,24 @@ public class RasterTileOfTpk extends AbstractTile {
 
     @Override
     public byte[] getTile(int zoom, int x, int y) {
-        return new byte[0];
+        return reader == null ? null : reader.readTile(zoom, x, y);
     }
 
     @Override
     public void countSize() {
-        // TODO: 实现 TPK 瓦片计数逻辑
+        // 瓦片总数需要遍历全部 bundle 索引，代价与包体积成正比，按需再实现。
     }
 
     @Override
     public boolean isCompressed() {
-        // TODO: 实现 TPK 压缩检查逻辑
-        return false;
+        return reader != null && reader.isGzipCompressed();
     }
 
     @Override
     public boolean releaseResource() {
+        if (reader != null) {
+            reader.close();
+        }
         return true;
     }
 }

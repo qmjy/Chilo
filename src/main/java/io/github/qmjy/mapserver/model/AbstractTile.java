@@ -1,7 +1,7 @@
 package io.github.qmjy.mapserver.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import io.github.qmjy.mapserver.spec.TileJSON;
+import io.github.qmjy.mapserver.spec.mapbox.TileJSON;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
