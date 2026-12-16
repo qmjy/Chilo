@@ -19,14 +19,12 @@ package io.github.qmjy.mapserver.config;
 
 import lombok.Getter;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 
 
 @Getter
 @Component
-@ConfigurationProperties
 public class AppConfig {
 
     public static final String FILE_EXTENSION_NAME_MBTILES = ".mbtiles";
@@ -68,9 +66,14 @@ public class AppConfig {
 
 
     /**
-     * 数据文件存放路径
+     * 数据文件存放路径。
+     *
+     * <p>支持三种等价配置方式，均不写入任何本机路径：
+     * {@code --datapath=xxx} / {@code --dataPath=xxx} / {@code --data-path=xxx} 启动参数，
+     * 或 application.yml 中的 {@code data-path} / {@code datapath} 配置项，
+     * 或环境变量 {@code DATAPATH}（Spring Boot relaxed binding）。</p>
      */
-    @Value("${data-path}")
+    @Value("${data-path:${datapath:}}")
     private String dataPath = "";
 
     @Value("${enable-default-tile}")

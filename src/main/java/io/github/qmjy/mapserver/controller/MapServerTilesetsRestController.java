@@ -27,6 +27,7 @@ import io.github.qmjy.mapserver.service.AsyncService;
 import io.github.qmjy.mapserver.spec.esri.EsriVectorTilePackage;
 import io.github.qmjy.mapserver.spec.mapbox.TileJSON;
 import io.github.qmjy.mapserver.tilepkg.TilePackageCoordinates;
+import io.github.qmjy.mapserver.tilepkg.TilePackageFormats;
 import io.github.qmjy.mapserver.tilepkg.TilePackageMetadata;
 import io.github.qmjy.mapserver.tilepkg.TilePackageReader;
 import io.github.qmjy.mapserver.tilepkg.VtpkResources;
@@ -724,7 +725,12 @@ public class MapServerTilesetsRestController extends BaseController {
         if (tileModel instanceof RasterTileOfTpk tilesFileModel && packageRow >= 0) {
             // 按 Esri tile-package-spec 从 compact cache bundle 直接读取，无需 arcgis 运行库。
             byte[] tileData = tilesFileModel.getTile(zoom, column, packageRow);
-            return (tileData == null || tileData.length == 0) ? Optional.empty() : Optional.of(tileData);
+            if (tileData == null || tileData.length == 0) {
+                return Optional.empty();
+            }
+            // 服务边界的兼容处理：官方 Usa.tpkx 等包的低层级 PNG 缺 4 字节签名头。
+            String format = tilesFileModel.getTileJSON() == null ? null : tilesFileModel.getTileJSON().getFormat();
+            return Optional.of(TilePackageFormats.normalizeImage(tileData, format));
         }
         return Optional.empty();
     }

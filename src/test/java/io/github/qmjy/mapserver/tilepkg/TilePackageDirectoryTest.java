@@ -32,7 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 端到端验证：走与项目启动扫描完全相同的入口
  * {@link MapServerDataCenter#indexArcgisTpk(java.io.File)}，
- * 把 G:/Chilo-data/tilesets 下所有 tpk / tpkx / vtpk 全部索引并逐个取出真实瓦片。
+ * 把 {@code --datapath} 指定的 tilesets 目录下所有 tpk / tpkx / vtpk 全部索引并逐个取出真实瓦片。
  */
 public class TilePackageDirectoryTest {
 

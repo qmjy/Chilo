@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 用手工构造的最小数据包覆盖 Esri tile-package-spec 的关键分支，
- * 不依赖 G:/Chilo-data 数据即可验证 V1/V2 compact cache、WKT/WKID 坐标换算与格式映射。
+ * 不依赖 --datapath 指定的外部数据即可验证 V1/V2 compact cache、WKT/WKID 坐标换算与格式映射。
  */
 public class RasterTilePackageFixtureTest {
 
@@ -106,6 +106,54 @@ public class RasterTilePackageFixtureTest {
             assertEquals(0, model.getTileJSON().getMaxzoom(), "声明 2 个 LOD，但只有 L00 有瓦片");
             assertWorldBounds(model);
             assertArrayEquals(TilePackageFixtures.PNG_TILE, model.getTile(0, 0, 0));
+        } finally {
+            model.releaseResource();
+        }
+    }
+
+    /**
+     * Esri 官方 Usa.tpkx 的 L00/L01 bundle 里 PNG 瓦片缺少 {@code 89 50 4E 47} 签名头，
+     * 只留下后 4 字节。读取器必须严格返回包内原始字节（与开放规范参考解码器一致），
+     * 补齐只发生在服务边界。
+     */
+    @Test
+    void tpkxPngTileWithoutSignatureIsNormalizedAtServiceBoundary(@TempDir Path tempDir) throws IOException {
+        byte[] truncated = java.util.Arrays.copyOfRange(
+                TilePackageFixtures.PNG_TILE, 4, TilePackageFixtures.PNG_TILE.length);
+        LinkedHashMap<String, byte[]> entries = TilePackageFixtures.entries();
+        entries.put("root.json", TilePackageFixtures.bytes(TilePackageFixtures.tpkxRootJson("CompactV2")));
+        entries.put("tile/L00/R0000C0000.bundle",
+                TilePackageFixtures.compactV2Bundle(0, truncated));
+        Path file = write(tempDir, "no-signature.tpkx", entries);
+
+        RasterTileOfTpk model = new RasterTileOfTpk(file.toFile());
+        try {
+            assertTrue(model.isValid());
+            assertArrayEquals(truncated, model.getTile(0, 0, 0), "读取器应保持包内原始字节");
+            assertArrayEquals(TilePackageFixtures.PNG_TILE,
+                    TilePackageFormats.normalizeImage(model.getTile(0, 0, 0), "png"));
+            assertArrayEquals(truncated,
+                    TilePackageFormats.normalizeImage(truncated, "jpg"),
+                    "非 PNG 包不应被改写");
+        } finally {
+            model.releaseResource();
+        }
+    }
+
+    /** 正常的 JPEG 瓦片不受 PNG 签名补齐影响。 */
+    @Test
+    void nonPngTilesAreNotTouched(@TempDir Path tempDir) throws IOException {
+        LinkedHashMap<String, byte[]> entries = TilePackageFixtures.entries();
+        entries.put("root.json", TilePackageFixtures.bytes(
+                TilePackageFixtures.tpkxRootJson("CompactV2").replace("\"format\":\"PNG\"", "\"format\":\"JPEG\"")));
+        entries.put("tile/L00/R0000C0000.bundle",
+                TilePackageFixtures.compactV2Bundle(0, TilePackageFixtures.JPEG_TILE));
+        Path file = write(tempDir, "jpeg.tpkx", entries);
+
+        RasterTileOfTpk model = new RasterTileOfTpk(file.toFile());
+        try {
+            assertTrue(model.isValid());
+            assertArrayEquals(TilePackageFixtures.JPEG_TILE, model.getTile(0, 0, 0));
         } finally {
             model.releaseResource();
         }

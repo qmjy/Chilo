@@ -16,6 +16,7 @@
 
 package io.github.qmjy.mapserver.tilepkg;
 
+import io.github.qmjy.mapserver.support.TestDataPath;
 import org.junit.jupiter.api.Assumptions;
 
 import java.io.ByteArrayInputStream;
@@ -58,13 +59,15 @@ import java.util.zip.ZipFile;
  *         {@code R0680C0c80.bundle}），不能简单用大小写不敏感的正则切分。</li>
  * </ul>
  *
- * <p>数据集目录可用 {@code -Dchilo.tilesets.dir=...} 覆盖，默认 G:/Chilo-data/tilesets；
- * 目录不存在时相关用例自动 skip，保证 CI 环境也能通过。</p>
+ * <p>数据集目录由 {@code --datapath} 指定（默认取 {@code <datapath>/tilesets}，
+ * 也可用 {@code -Dchilo.tilesets.dir=...} 覆盖），详见
+ * {@link io.github.qmjy.mapserver.support.TestDataPath}；目录不存在时相关用例自动 skip，
+ * 保证 CI 环境也能通过。仓库中不含任何本机绝对路径。</p>
  */
 public final class TilePackageTestSupport {
 
-    /** 真实瓦片数据集目录。 */
-    public static final Path DATA_DIR = Path.of(System.getProperty("chilo.tilesets.dir", "G:/Chilo-data/tilesets"));
+    /** 真实瓦片数据集目录，仅由 --datapath / 测试配置解析得到。 */
+    public static final Path DATA_DIR = TestDataPath.tilesets();
 
     /** reference decoder 允许读入内存的单个 bundle 上限，避免把 500MB 的包读进内存。 */
     private static final long MAX_BUNDLE_BYTES = 32L * 1024 * 1024;
@@ -76,8 +79,8 @@ public final class TilePackageTestSupport {
     }
 
     public static void assumeData() {
-        Assumptions.assumeTrue(Files.isDirectory(DATA_DIR),
-                "真实瓦片数据集不存在，跳过集成用例：" + DATA_DIR);
+        Assumptions.assumeTrue(TestDataPath.isConfigured() && Files.isDirectory(DATA_DIR),
+                "未配置 --datapath 或瓦片数据集不存在，跳过集成用例：" + TestDataPath.describe());
     }
 
     public static File file(String name) {

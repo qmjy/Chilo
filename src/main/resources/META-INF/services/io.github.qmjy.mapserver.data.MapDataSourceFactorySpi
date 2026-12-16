@@ -1,0 +1,7 @@
+io.github.qmjy.mapserver.data.impl.MbtilesDataSourceFactory
+io.github.qmjy.mapserver.data.impl.TpkDataSourceFactory
+io.github.qmjy.mapserver.data.impl.VtpkDataSourceFactory
+io.github.qmjy.mapserver.data.impl.ShapefileDataSourceFactory
+io.github.qmjy.mapserver.data.impl.GeoPackageDataSourceFactory
+io.github.qmjy.mapserver.data.impl.GeoJsonDataSourceFactory
+io.github.qmjy.mapserver.data.impl.OsmPbfDataSourceFactory

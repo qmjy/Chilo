@@ -18,14 +18,17 @@ package io.github.qmjy.mapserver;
 
 import com.graphhopper.GraphHopper;
 import io.github.qmjy.mapserver.config.AppConfig;
+import io.github.qmjy.mapserver.data.DataSourceHandle;
+import io.github.qmjy.mapserver.data.DataSourceKind;
+import io.github.qmjy.mapserver.data.MapDataSourceFinder;
 import io.github.qmjy.mapserver.model.*;
 import io.github.qmjy.mapserver.spec.mapbox.TileJSON;
+import jakarta.annotation.PreDestroy;
 import lombok.Getter;
 import lombok.Setter;
-import org.geotools.api.data.FileDataStore;
-import org.geotools.api.data.FileDataStoreFinder;
+import org.geotools.api.data.DataStore;
+import org.geotools.api.data.SimpleFeatureSource;
 import org.geotools.api.feature.simple.SimpleFeature;
-import org.geotools.data.geojson.GeoJSONReader;
 import org.geotools.data.simple.SimpleFeatureIterator;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.MultiPolygon;
@@ -37,7 +40,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -62,7 +64,17 @@ public class MapServerDataCenter {
     private final Set<String> removedTiles = new HashSet<>();
 
 
-    private final Map<String, FileDataStore> shpDataStores = new HashMap<>();
+    /**
+     * 由 GeoTools SPI 工厂创建的要素数据源（shapefile / gpkg / geojson）。
+     * 按 {@code DataAccess#dispose()} 约定，在应用关闭时统一释放。
+     */
+    private final Map<String, DataStore> shpDataStores = new HashMap<>();
+
+    /**
+     * 由 SPI 发现并接管的全部数据源句柄（含 osm.pbf 这类不产生 DataStore 的格式）。
+     */
+    @Getter
+    private final Map<String, DataSourceHandle> dataSources = new HashMap<>();
 
     /**
      * 字体文件模型
@@ -107,13 +119,55 @@ public class MapServerDataCenter {
      *
      * @param mbtiles 待链接的数据库文件
      */
+    /**
+     * 通过 GeoTools SPI 加载一个数据源并登记到数据中心。
+     *
+     * @param file 数据文件
+     * @return 是否成功登记
+     */
+    public boolean loadDataSource(File file) {
+        try {
+            return MapDataSourceFinder.getDataStore(file).map(this::registerDataSource).orElse(false);
+        } catch (IOException e) {
+            logger.error("SPI 数据源加载失败：{}，{}", file.getName(), e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * 接管 SPI 句柄的所有权：瓦片包进 {@link #tilesMap}，GeoTools {@link DataStore} 进要素数据源表。
+     */
+    public boolean registerDataSource(DataSourceHandle handle) {
+        if (handle == null || !handle.isValid()) {
+            if (handle != null) {
+                handle.close();
+            }
+            return false;
+        }
+        String name = handle.getName();
+        if (handle.getTileModel().isPresent()) {
+            if (tilesMap.containsKey(name)) {
+                handle.close();
+                return false;
+            }
+            removedTiles.remove(name);
+            tilesMap.put(name, handle.getTileModel().get());
+        } else if (handle.getDataStore().isPresent()) {
+            DataStore previous = shpDataStores.put(name, handle.getDataStore().get());
+            if (previous != null) {
+                previous.dispose();
+            }
+        }
+        handle.retain();
+        dataSources.put(name, handle);
+        logger.info("SPI 数据源已加载 [{}]：{}", handle.getKind().getFormat(), name);
+        return true;
+    }
+
     public void initJdbcTemplate(File mbtiles) {
         if (!tilesMap.containsKey(mbtiles.getName())) {
             logger.info("Try to load tile of mbtiles: {}", mbtiles.getName());
-            TileOfMbtiles dbFileModel = new TileOfMbtiles(mbtiles);
-            if (dbFileModel.isValid()) {
-                tilesMap.put(mbtiles.getName(), dbFileModel);
-            }
+            loadDataSource(mbtiles);
         }
     }
 
@@ -128,15 +182,19 @@ public class MapServerDataCenter {
     }
 
 
+    /**
+     * 按 SPI 工厂认领的结果索引 Esri 瓦片包（tpk / tpkx / vtpk）。
+     */
     public void indexArcgisTpk(File tilesetsFolder) {
-        File[] files = tilesetsFolder.listFiles(pathname ->
-                pathname.getName().endsWith(AppConfig.FILE_EXTENSION_NAME_TPK)
-                        || pathname.getName().endsWith(AppConfig.FILE_EXTENSION_NAME_VTPK)
-                        || pathname.getName().endsWith(AppConfig.FILE_EXTENSION_NAME_TPKX));
-        if (files != null) {
-            for (File tpk : files) {
-                indexTpk(tpk);
-            }
+        File[] files = tilesetsFolder.listFiles(File::isFile);
+        if (files == null) {
+            return;
+        }
+        for (File candidate : files) {
+            MapDataSourceFinder.findFactory(candidate)
+                    .filter(factory -> factory.getKind() == DataSourceKind.TPK
+                            || factory.getKind() == DataSourceKind.VTPK)
+                    .ifPresent(factory -> indexTpk(candidate));
         }
     }
 
@@ -150,31 +208,27 @@ public class MapServerDataCenter {
             return;
         }
         logger.info("Try to load tile of tpk: {}", tpk.getName());
-
-        // 开放规范解析是同步的，不再需要 arcgis-java 的 loadAsync 回调与轮询等待。
-        AbstractTile tileModel = tpk.getName().endsWith(AppConfig.FILE_EXTENSION_NAME_VTPK)
-                ? new VectorTileOfTpk(tpk)
-                : new RasterTileOfTpk(tpk);
-
-        if (tileModel.isValid()) {
-            tilesMap.put(tpk.getName(), tileModel);
-        } else {
+        if (!loadDataSource(tpk)) {
             removedTiles.add(tpk.getName());
         }
     }
 
     public void initShapefile(File shapefile) {
-        FileDataStore dataStore = null;
-        try {
-            dataStore = FileDataStoreFinder.getDataStore(shapefile);
-        } catch (IOException e) {
-            logger.error("FileDataStoreFinder.getDataStore() failed: {}", shapefile.getAbsolutePath());
-        }
-        shpDataStores.put(shapefile.getName(), dataStore);
+        loadDataSource(shapefile);
     }
 
-    public FileDataStore getShpDataStores(String shapefile) {
+    public DataStore getShpDataStores(String shapefile) {
         return shpDataStores.get(shapefile);
+    }
+
+    /** 应用关闭时按 GeoTools 约定释放所有 DataStore 与瓦片包资源。 */
+    @PreDestroy
+    public void shutdown() {
+        shpDataStores.values().forEach(DataStore::dispose);
+        shpDataStores.clear();
+        tilesMap.values().forEach(AbstractTile::releaseResource);
+        tilesMap.clear();
+        dataSources.clear();
     }
 
     public void initHopper(String fileName, GraphHopper hopper) {
@@ -196,46 +250,94 @@ public class MapServerDataCenter {
     }
 
     /**
-     * geojson格式的加载行政区划边界数据。
+     * 加载 GeoJSON 格式的行政区划边界数据。
+     *
+     * <p>文件先由 {@link MapDataSourceFinder} 的 SPI 工厂认领并解析成 GeoTools
+     * {@link DataStore}（见 {@link io.github.qmjy.mapserver.data.impl.GeoJsonDataSourceFactory}），
+     * 这里只从已登记句柄读取要素，不自行 new reader，避免重复解析与流泄漏。</p>
      *
      * @param boundary 行政区划边界
      */
     public void initBoundaryFile(File boundary) {
+        DataSourceHandle handle = dataSources.get(boundary.getName());
+        if (handle == null) {
+            loadDataSource(boundary);
+            handle = dataSources.get(boundary.getName());
+        }
+        if (handle == null || handle.getKind() != DataSourceKind.GEOJSON || handle.getDataStore().isEmpty()) {
+            logger.warn("跳过未由 GeoJSON SPI 工厂认领的边界文件：{}", boundary.getName());
+            return;
+        }
+
+        DataStore dataStore = handle.getDataStore().get();
         try {
-            GeoJSONReader reader = new GeoJSONReader(new FileInputStream(boundary));
-            SimpleFeatureIterator features = reader.getFeatures().features();
-            while (features.hasNext()) {
-                SimpleFeature feature = features.next();
+            String[] typeNames = dataStore.getTypeNames();
+            if (typeNames.length == 0) {
+                logger.warn("GeoJSON 中没有要素：{}", boundary.getName());
+                return;
+            }
+            SimpleFeatureSource source = dataStore.getFeatureSource(typeNames[0]);
+            try (SimpleFeatureIterator features = source.getFeatures().features()) {
+                while (features.hasNext()) {
+                    SimpleFeature feature = features.next();
+                    Integer osmId = intAttribute(feature, "osm_id");
+                    if (osmId == null) {
+                        // 普通 GeoJSON（无 osm_id）只登记数据源，不进入行政区划索引
+                        continue;
+                    }
+                    administrativeDivision.put(osmId, feature);
 
-                administrativeDivision.put((int) feature.getAttribute("osm_id"), feature);
-
-                int adminLevel = feature.getAttribute("admin_level") == null ? -1 : (int) feature.getAttribute("admin_level");
-                if (administrativeDivisionLevel.containsKey(adminLevel)) {
-                    List<SimpleFeature> simpleFeatures = administrativeDivisionLevel.get(adminLevel);
-                    simpleFeatures.add(feature);
-                } else {
-                    ArrayList<SimpleFeature> value = new ArrayList<>();
-                    value.add(feature);
-                    administrativeDivisionLevel.put(adminLevel, value);
+                    Integer adminLevel = intAttribute(feature, "admin_level");
+                    int level = adminLevel == null ? -1 : adminLevel;
+                    administrativeDivisionLevel.computeIfAbsent(level, key -> new ArrayList<>()).add(feature);
                 }
             }
-            features.close();
             packageModel();
         } catch (IOException e) {
             logger.error("Read OSM file failed：{}", boundary.getAbsolutePath());
         }
     }
 
+    /** GeoJSON reader 会把数值解析成 Integer/Long/String，统一转换为 int。 */
+    private static Integer intAttribute(SimpleFeature feature, String name) {
+        Object value = feature.getAttribute(name);
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value instanceof String text) {
+            try {
+                return Integer.valueOf(text.trim());
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        return null;
+    }
+
     private void packageModel() {
+        // 允许多个边界文件依次加载，每次基于当前全量索引重建树
+        simpleAdminDivision = null;
+        if (administrativeDivision.isEmpty()) {
+            return;
+        }
         if (isOldVersion()) {
+            // 老版本数据靠 parents 全路径建树：HashMap 迭代顺序不保证第一个要素的链路完整，
+            // 需挑选一条父级要素齐备的链路作为根，否则会拿到 null 要素并中断启动。
+            for (SimpleFeature feature : administrativeDivision.values()) {
+                simpleAdminDivision = initRootNode(feature);
+                if (simpleAdminDivision != null) {
+                    break;
+                }
+            }
+            if (simpleAdminDivision == null) {
+                logger.warn("OSMB parents 链路均不完整，跳过行政区划树构建（要素数：{}）",
+                        administrativeDivision.size());
+                return;
+            }
             administrativeDivision.values().forEach(feature -> {
-                if (simpleAdminDivision == null) {
-                    simpleAdminDivision = initRootNode(feature);
-                } else {
-                    Object parentsObj = feature.getAttribute("parents");
-                    if (parentsObj != null) {
-                        packageAdminTreeByParents(feature, parentsObj);
-                    }
+                Object parentsObj = feature.getAttribute("parents");
+                if (parentsObj != null) {
+                    packageAdminTreeByParents(feature, parentsObj);
                 }
             });
         } else {
@@ -243,11 +345,14 @@ public class MapServerDataCenter {
             for (int i = 0; i < levelList.size(); i++) {
                 Integer currentLevel = levelList.get(i);
                 List<SimpleFeature> currentLevelFeatures = administrativeDivisionLevel.get(currentLevel);
+                if (currentLevelFeatures.isEmpty()) {
+                    continue;
+                }
                 if (i == 0) {
                     //TODO 假设根节点只有一个
                     SimpleFeature first = currentLevelFeatures.getFirst();
                     simpleAdminDivision = new AdministrativeDivisionNode(first, -1);
-                } else {
+                } else if (simpleAdminDivision != null) {
                     Integer upperLevel = levelList.get(i - 1);
                     List<SimpleFeature> upperLevelFeatures = administrativeDivisionLevel.get(upperLevel);
 
@@ -274,12 +379,17 @@ public class MapServerDataCenter {
     }
 
     private int getParentId(SimpleFeature currentLevelFeature, List<SimpleFeature> upperLevelFeatures) {
+        Object currentGeometry = currentLevelFeature.getAttribute("geometry");
+        if (!(currentGeometry instanceof Geometry target)) {
+            return -1;
+        }
         for (SimpleFeature upperLevelFeature : upperLevelFeatures) {
             Object geometry = upperLevelFeature.getAttribute("geometry");
             if (geometry instanceof Polygon || geometry instanceof MultiPolygon) {
                 Geometry g = (Geometry) geometry;
-                if (g.covers((Geometry) currentLevelFeature.getAttribute("geometry"))) {
-                    return (int) upperLevelFeature.getAttribute("osm_id");
+                if (g.covers(target)) {
+                    Integer osmId = intAttribute(upperLevelFeature, "osm_id");
+                    return osmId == null ? -1 : osmId;
                 }
             }
         }
@@ -293,30 +403,53 @@ public class MapServerDataCenter {
      * @return 是否为老版本数据
      */
     private boolean isOldVersion() {
+        if (administrativeDivision.isEmpty()) {
+            return false;
+        }
         Map.Entry<Integer, SimpleFeature> next = administrativeDivision.entrySet().iterator().next();
         return next.getValue().getAttribute("parents") != null;
     }
 
     private void packageAdminTreeByParents(SimpleFeature feature, Object parentsObj) {
+        if (simpleAdminDivision == null) {
+            return;
+        }
         String[] parents = parentsObj.toString().split(",");
-
-        AdministrativeDivisionNode tempNode = new AdministrativeDivisionNode(feature, Integer.parseInt(parents[0]));
+        Integer firstParent = parseInt(parents[0]);
+        if (firstParent == null) {
+            return;
+        }
+        AdministrativeDivisionNode tempNode = new AdministrativeDivisionNode(feature, firstParent);
+        Integer osmId = intAttribute(feature, "osm_id");
+        int featureId = osmId == null ? -1 : osmId;
 
         for (int i = 0; i < parents.length; i++) {
-            int parentId = Integer.parseInt(parents[i]);
+            Integer parentId = parseInt(parents[i]);
+            if (parentId == null) {
+                continue;
+            }
             Optional<AdministrativeDivisionNode> nodeOpt = findNode(simpleAdminDivision, parentId);
             if (nodeOpt.isPresent()) {
                 AdministrativeDivisionNode child = nodeOpt.get();
                 //如果父节点已经在早期全路径时构造过了，则不需要再追加此单节点。
-                if (!contains(child, (int) feature.getAttribute("osm_id"))) {
+                if (!contains(child, featureId)) {
                     child.getChildren().add(tempNode);
                 }
-                break;
-            } else {
-                AdministrativeDivisionNode tmp = new AdministrativeDivisionNode(administrativeDivision.get(parentId), Integer.parseInt(parents[i + 1]));
-                tmp.getChildren().add(tempNode);
-                tempNode = tmp;
+                return;
             }
+            if (i + 1 >= parents.length) {
+                logger.warn("OSMB parents 链路到顶仍未找到父节点 osm_id={}，要素 {} 不挂载", parentId, featureId);
+                return;
+            }
+            Integer upperId = parseInt(parents[i + 1]);
+            SimpleFeature upperFeature = upperId == null ? null : administrativeDivision.get(parentId);
+            if (upperId == null || upperFeature == null) {
+                logger.warn("OSMB parents 链路要素缺失 osm_id={}，要素 {} 不挂载", parentId, featureId);
+                return;
+            }
+            AdministrativeDivisionNode tmp = new AdministrativeDivisionNode(upperFeature, upperId);
+            tmp.getChildren().add(tempNode);
+            tempNode = tmp;
         }
     }
 
@@ -330,31 +463,49 @@ public class MapServerDataCenter {
     }
 
 
+    /**
+     * 由 parents 全路径构造根节点；链路上的父级要素缺失时返回 {@code null}，由调用方换一条链路重试。
+     */
     private AdministrativeDivisionNode initRootNode(SimpleFeature feature) {
         Object parents = feature.getAttribute("parents");
         if (parents == null) {
             return new AdministrativeDivisionNode(feature, -1);
-        } else {
-            String[] split = parents.toString().split(",");
-            List<AdministrativeDivisionNode> children = new ArrayList<>();
-            AdministrativeDivisionNode tmp = null;
-            for (int i = 0; i < split.length; i++) {
-                int osmId = Integer.parseInt(split[i]);
-                if (i + 1 > split.length - 1) {
-                    tmp = new AdministrativeDivisionNode(administrativeDivision.get(osmId), -1);
-                    tmp.setChildren(children);
-                } else {
-                    tmp = new AdministrativeDivisionNode(administrativeDivision.get(osmId), Integer.parseInt(split[i + 1]));
-                    tmp.setChildren(children);
-                    children = new ArrayList<>();
-                    children.add(tmp);
-                }
+        }
+        String[] split = parents.toString().split(",");
+        List<AdministrativeDivisionNode> children = new ArrayList<>();
+        AdministrativeDivisionNode tmp = null;
+        for (int i = 0; i < split.length; i++) {
+            Integer osmId = parseInt(split[i]);
+            SimpleFeature parent = osmId == null ? null : administrativeDivision.get(osmId);
+            if (parent == null) {
+                logger.warn("OSMB 边界数据缺少 parents 链路中的要素 osm_id={}，跳过该链路", split[i].trim());
+                return null;
             }
-            return tmp;
+            boolean isRoot = i + 1 >= split.length;
+            Integer nextParent = isRoot ? null : parseInt(split[i + 1]);
+            tmp = new AdministrativeDivisionNode(parent, nextParent == null ? -1 : nextParent);
+            tmp.setChildren(children);
+            if (!isRoot) {
+                children = new ArrayList<>();
+                children.add(tmp);
+            }
+        }
+        return tmp;
+    }
+
+    /** parents 中的 ID 统一按整数解析，容忍空格与非数字片段。 */
+    private static Integer parseInt(String value) {
+        try {
+            return Integer.valueOf(value.trim());
+        } catch (NumberFormatException e) {
+            return null;
         }
     }
 
     private Optional<AdministrativeDivisionNode> findNode(AdministrativeDivisionNode tmp, int parentId) {
+        if (tmp == null) {
+            return Optional.empty();
+        }
         if (tmp.getId() == parentId) {
             return Optional.of(tmp);
         }
@@ -390,6 +541,14 @@ public class MapServerDataCenter {
     }
 
     public void releaseDataSource(String fileName) {
+        // SPI 句柄已被数据中心接管，这里同步移除登记并释放要素数据源，避免留下失效引用
+        DataSourceHandle handle = dataSources.remove(fileName);
+        if (handle != null) {
+            handle.getDataStore().ifPresent(store -> {
+                shpDataStores.remove(fileName, store);
+                store.dispose();
+            });
+        }
         if (fileName.endsWith(AppConfig.FILE_EXTENSION_NAME_MBTILES)) {
             if (StringUtils.hasLength(fileName) && tilesMap.containsKey(fileName)) {
                 AbstractTile tileSource = tilesMap.remove(fileName);

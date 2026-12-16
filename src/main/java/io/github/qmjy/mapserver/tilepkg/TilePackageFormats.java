@@ -16,6 +16,7 @@
 
 package io.github.qmjy.mapserver.tilepkg;
 
+import java.util.Arrays;
 import java.util.Locale;
 
 /**
@@ -26,7 +27,43 @@ import java.util.Locale;
  */
 public final class TilePackageFormats {
 
+    /** PNG 文件签名；前 4 字节是部分 tpkx 包会漏写的部分。 */
+    private static final byte[] PNG_SIGNATURE = {
+            (byte) 0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a};
+    private static final byte[] PNG_SIGNATURE_TAIL = Arrays.copyOfRange(PNG_SIGNATURE, 4, PNG_SIGNATURE.length);
+
     private TilePackageFormats() {
+    }
+
+    /**
+     * 对外提供瓦片字节前，修复缺少 4 字节签名头的 PNG。
+     *
+     * <p>Compact Cache V2 规范（{@code CompactCacheV2.md}「Tile Record」）规定：索引中的
+     * offset 指向瓦片首字节，4 字节长度前缀位于 {@code offset - 4}。但 Esri 官方样例
+     * {@code Sample TPKX Files/Usa.tpkx} 的 L00 / L01 bundle 里，PNG 瓦片只保留了签名
+     * 后 4 字节 {@code 0d 0a 1a 0a}，{@code 89 50 4E 47} 缺失，直接返回浏览器无法解码。</p>
+     *
+     * <p>只在服务边界做最小补齐：{@link TilePackageReader} 仍严格返回包内原始字节，
+     * 保证与 Esri 开放规范的参考解码器逐字节一致；正常 PNG / JPEG / MVT 不受影响。</p>
+     *
+     * @param data       包内读出的瓦片字节
+     * @param tileFormat TileJSON 的 format（png / jpg / pbf ...）
+     * @return 可直接对外返回的字节
+     */
+    public static byte[] normalizeImage(byte[] data, String tileFormat) {
+        if (data == null || !"png".equalsIgnoreCase(tileFormat)
+                || data.length < PNG_SIGNATURE_TAIL.length) {
+            return data;
+        }
+        for (int i = 0; i < PNG_SIGNATURE_TAIL.length; i++) {
+            if (data[i] != PNG_SIGNATURE_TAIL[i]) {
+                return data;
+            }
+        }
+        byte[] repaired = new byte[data.length + PNG_SIGNATURE_TAIL.length];
+        System.arraycopy(PNG_SIGNATURE, 0, repaired, 0, PNG_SIGNATURE_TAIL.length);
+        System.arraycopy(data, 0, repaired, PNG_SIGNATURE_TAIL.length, data.length);
+        return repaired;
     }
 
     public static String toTileJsonFormat(String esriFormat) {

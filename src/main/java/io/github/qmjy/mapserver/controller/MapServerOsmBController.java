@@ -88,6 +88,11 @@ public class MapServerOsmBController {
             }
 
             AdministrativeDivisionNode root = mapServerDataCenter.getSimpleAdminDivision();
+            if (root == null) {
+                logger.warn("行政区划索引已加载但层级树未构建，请检查 OSMB geojson 的 parents / admin_level 数据");
+                return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON)
+                        .body(ResponseMapUtil.notFound("Can't build administrative division tree!"));
+            }
             if (nodeId != 0) {
                 if (mapServerDataCenter.getAdministrativeDivision().containsKey(nodeId)) {
                     Optional<AdministrativeDivisionNode> rootOpt = getRoot(mapServerDataCenter.getSimpleAdminDivision(), nodeId);

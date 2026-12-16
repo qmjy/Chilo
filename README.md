@@ -47,17 +47,32 @@ mvn clean package
 
 ```bash
 cd target
-java -jar Chilo-xxx.jar --dataPath="your data path"
+java -jar Chilo-xxx.jar --datapath="your data path"
 ```
+
+数据目录也可写在 `application.yml` 的 `data-path`（或设置环境变量 `DATAPATH`）中；
+`--dataPath` / `--data-path` 为兼容别名，四种写法等价。
+
+运行测试时同样用 `--datapath` 注入数据目录（未注入时依赖真实数据的集成用例会自动跳过）：
+
+```bash
+mvn test -Ddatapath="your data path"
+```
+
+也可以把 `datapath=` 写进 `src/test/resources/chilo-test.local.properties`（已被 `.gitignore`
+忽略），仓库内的 `chilo-test.properties` 只是空值模板。
 
 ## 资源结构
 
 > 本项目自带了WGS84(WKID=4326)、CGCS2000(WKID=4490)坐标系的Mapbox资源文件。
 
-- 行政区划服务相关需需要包含一种资源文件：geojson；
-- 在运行本服务之前需要按照如下结构配置数据目录，然后通过“--dataPath=xxx”的方式启动服务；
+- 行政区划服务需提供 GeoJSON 资源（`OSMB` 目录），也支持放在 `geojson` 目录；
+  `.geojson` 按后缀识别，`.json` 按 RFC 7946 顶层 `type` 嗅探识别，普通 JSON 不会被误登记为数据源；
+  OSM-Boundaries 输出的 `osm_id` / `admin_level` / `parents` 用于构建区划层级树，父级要素缺失时
+  只跳过该链路、不会中断服务启动；SPI 工厂会把要素归一到同一套 GeoTools `SimpleFeatureType`，
+  保证属性或几何类型逐要素变化时不会丢失后续要素。`OsmbGeoJsonLoadingTest` 为上述链路的看护用例；
+- 在运行本服务之前需要按照如下结构配置数据目录，然后通过“--datapath=xxx”的方式启动服务；
 - 字体库统一放在 `data/fonts`（fonts.html 页面上传也写入该目录）；
-- mapbox最新版本不支持离线，可以使用[Maplibre](https://maplibre.org/)代替；
 
 ```bash
 data
@@ -85,6 +100,8 @@ data
 ├─tilesets
 │      Chengdu.mbtiles
 │      Chengdu.tpk
+├─geojson
+│      points.geojson
 └─OSMB
        China.geojson
 ```

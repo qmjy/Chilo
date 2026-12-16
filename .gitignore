@@ -1,8 +1,10 @@
 target/
 output/
 jniLibs/
-resources/
+/resources/
 .idea/
 .workbuddy/
 chilo.iml
 .playwright-cli/
+# 本机测试数据目录配置（可含绝对路径，禁止提交）
+src/test/resources/chilo-test.local.properties

@@ -8,16 +8,17 @@
  *        https://www.apache.org/licenses/LICENSE-2.0
  *
  *   Unless required by applicable law or agreed to in writing, software
- *   distributed under the License is distributed on an "AS IS" BASIS,
- *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- *   See the License for the specific language governing permissions and
- *   limitations under the License.
+ *  distributed under the License is distributed on an "AS IS" BASIS,
+ *  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *  See the License for the specific language governing permissions and
+ *  limitations under the License.
  */
 
 package io.github.qmjy.mapserver.util;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.qmjy.mapserver.support.TestDataPath;
 import org.geotools.api.feature.simple.SimpleFeature;
 import org.geotools.api.feature.simple.SimpleFeatureType;
 import org.geotools.data.geojson.GeoJSONReader;
@@ -28,7 +29,8 @@ import org.geotools.feature.simple.SimpleFeatureImpl;
 import org.geotools.feature.simple.SimpleFeatureTypeBuilder;
 import org.geotools.filter.identity.FeatureIdImpl;
 import org.geotools.geojson.feature.FeatureJSON;
-import org.junit.Test;
+import org.junit.jupiter.api.Assumptions;
+import org.junit.jupiter.api.Test;
 import org.locationtech.jts.geom.Geometry;
 import org.springframework.boot.json.BasicJsonParser;
 
@@ -40,23 +42,41 @@ import java.nio.file.Path;
 import java.util.*;
 
 /**
- * 江西省：-913109
+ * 行政区划 GeoJSON 合并用例（江西省：-913109）。
+ *
+ * <p>所有输入/输出路径由 {@code --datapath} 与测试配置解析，仓库中不保留任何
+ * 本机绝对路径或用户名；数据不存在时自动跳过。</p>
  */
 public class ConvertUtilTest {
 
-    //系统根行政区划数据
-    private static final String ROOT_OSMB_FILE = "W:\\foxgis-server-lite-win\\data\\OSMB\\OSMB-China.geojson";
-    //三方系统获取的行政区划边界
-    private static final String ORIGIN_FILE = "C:\\Users\\liush\\Desktop\\xingguo.json";
-    //最终目标输出
-    private static final String TARGET_OSMB_FILE = "C:\\Users\\liush\\Desktop\\OSMB-China-JiangXi.geojson";
+    private Path osmbFile() {
+        return TestDataPath.file("OSMB", config("osmb.file", "OSMB-China.geojson")).orElse(null);
+    }
 
+    private Path originFile() {
+        return TestDataPath.file(config("origin.file", "xingguo.json")).orElse(null);
+    }
+
+    private Path targetFile() {
+        return TestDataPath.file("temp", config("output.file", "OSMB-China-JiangXi.geojson")).orElse(null);
+    }
+
+    private static String config(String key, String fallback) {
+        return Objects.requireNonNullElse(TestDataPath.config(key), fallback);
+    }
 
     @Test
     public void convert() throws IOException {
-        List<SimpleFeature> originFeatures = getChildrenAndParents(-913109);
+        Assumptions.assumeTrue(TestDataPath.isConfigured(), "未配置 --datapath，跳过数据转换用例");
+        Path osmb = osmbFile();
+        Path origin = originFile();
+        Path target = targetFile();
+        Assumptions.assumeTrue(TestDataPath.isRegularFile(osmb) && TestDataPath.isRegularFile(origin),
+                "缺少行政区划输入数据，跳过数据转换用例");
 
-        String json = Files.readString(Path.of(ORIGIN_FILE));
+        List<SimpleFeature> originFeatures = getChildrenAndParents(-913109, osmb);
+
+        String json = Files.readString(origin);
         List<Object> objects = new BasicJsonParser().parseList(json);
         List<SimpleFeature> features = getSimpleFeatures(objects);
 
@@ -64,13 +84,10 @@ public class ConvertUtilTest {
 
         FeatureJSON featureJson = new FeatureJSON();
         StringWriter stringWriter = new StringWriter();
-
         featureJson.writeFeatureCollection(getFeatures(features), stringWriter);
 
-//        for (SimpleFeature feature : features) {
-//            featureJson.writeFeature(feature, stringWriter);
-//        }
-        Files.writeString(Path.of(TARGET_OSMB_FILE), stringWriter.toString());
+        Files.createDirectories(target.getParent());
+        Files.writeString(target, stringWriter.toString());
     }
 
     private FeatureCollection<SimpleFeatureType, SimpleFeature> getFeatures(List<SimpleFeature> features) {
@@ -100,7 +117,6 @@ public class ConvertUtilTest {
             if (object instanceof LinkedHashMap<?, ?> map) {
                 Optional<Geometry> geometryOptional = getGeometry((Map) map.get("areainfo"));
                 if (geometryOptional.isPresent()) {
-                    //TODO: 兴国县admin_level=7 、osm_id=-3180943、parents=-3180943,-3180745,-913109,-270056、geometryOptional=？、local_name=、name_en=、name=
                     list.add(new SimpleFeatureImpl(new Object[]{7, i++, "-3180943,-3180745,-913109,-270056", geometryOptional.get(), map.get("areaname"), "", map.get("areaname"), "boundary"}, ft, new FeatureIdImpl(String.valueOf(i++)), false));
                 }
             }
@@ -119,15 +135,10 @@ public class ConvertUtilTest {
     }
 
 
-    private List<SimpleFeature> getChildrenAndParents(Integer root) throws IOException {
+    private List<SimpleFeature> getChildrenAndParents(Integer root, Path osmb) throws IOException {
         List<SimpleFeature> dataList = new ArrayList<>();
 
-        SimpleFeatureIterator features;
-        try (GeoJSONReader reader = new GeoJSONReader(new FileInputStream(ROOT_OSMB_FILE))) {
-            features = reader.getFeatures().features();
-        }
-        while (features.hasNext()) {
-            SimpleFeature feature = features.next();
+        for (SimpleFeature feature : readFeatures(osmb)) {
             if (feature.getAttribute("parents") != null && feature.getAttribute("parents").toString().contains(String.valueOf(root))) {
                 dataList.add(feature);
                 continue;
@@ -135,30 +146,33 @@ public class ConvertUtilTest {
 
             if (feature.getAttribute("osm_id").toString().equals(String.valueOf(root))) {
                 dataList.add(feature);
-                dataList.addAll(getParents(feature.getAttribute("parents").toString()));
+                dataList.addAll(getParents(feature.getAttribute("parents").toString(), osmb));
             }
         }
         return dataList;
     }
 
-    private List<SimpleFeature> getParents(String parents) {
-        String[] parentIds = parents.split(",");
-        List<String> list = Arrays.asList(parentIds);
-
+    private List<SimpleFeature> getParents(String parents, Path osmb) throws IOException {
+        List<String> list = Arrays.asList(parents.split(","));
         List<SimpleFeature> objects = new ArrayList<>();
 
-        try {
-            GeoJSONReader reader = new GeoJSONReader(new FileInputStream(ROOT_OSMB_FILE));
-            SimpleFeatureIterator features = reader.getFeatures().features();
-            while (features.hasNext()) {
-                SimpleFeature feature = features.next();
-                if (list.contains(feature.getAttribute("osm_id").toString())) {
-                    objects.add(feature);
-                }
+        for (SimpleFeature feature : readFeatures(osmb)) {
+            if (list.contains(feature.getAttribute("osm_id").toString())) {
+                objects.add(feature);
             }
-        } catch (IOException e) {
-            throw new RuntimeException(e);
         }
         return objects;
+    }
+
+    /** GeoTools 约定：GeoJSONReader 与 SimpleFeatureIterator 都必须在 try-with-resources 中关闭。 */
+    private List<SimpleFeature> readFeatures(Path osmb) throws IOException {
+        List<SimpleFeature> features = new ArrayList<>();
+        try (GeoJSONReader reader = new GeoJSONReader(new FileInputStream(osmb.toFile()));
+             SimpleFeatureIterator iterator = reader.getFeatures().features()) {
+            while (iterator.hasNext()) {
+                features.add(iterator.next());
+            }
+        }
+        return features;
     }
 }

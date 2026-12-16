@@ -47,13 +47,29 @@ public class AdministrativeDivisionNode implements Cloneable {
      * @param parentId      父ID
      */
     public AdministrativeDivisionNode(SimpleFeature simpleFeature, int parentId) {
-        this.id = (int) simpleFeature.getAttribute("osm_id");
+        this.id = intAttribute(simpleFeature, "osm_id", -1);
         this.name = (String) (simpleFeature.getAttribute("local_name") == null ? simpleFeature.getAttribute("name") : simpleFeature.getAttribute("local_name"));
         Object nameEnObj = simpleFeature.getAttribute("name_en");
         this.nameEn = nameEnObj == null ? "" : String.valueOf(nameEnObj);
         this.geometry = (Geometry) simpleFeature.getAttribute("geometry");
         this.parentId = parentId;
-        this.adminLevel = simpleFeature.getAttribute("admin_level") == null ? -1 : (int) simpleFeature.getAttribute("admin_level");
+        this.adminLevel = intAttribute(simpleFeature, "admin_level", -1);
+    }
+
+    /** GeoJSON reader 可能把数值解析成 Integer / Long / String，避免直接强转。 */
+    private static int intAttribute(SimpleFeature feature, String name, int defaultValue) {
+        Object value = feature.getAttribute(name);
+        if (value instanceof Number number) {
+            return number.intValue();
+        }
+        if (value instanceof String text) {
+            try {
+                return Integer.parseInt(text.trim());
+            } catch (NumberFormatException ignored) {
+                return defaultValue;
+            }
+        }
+        return defaultValue;
     }
 
     /**

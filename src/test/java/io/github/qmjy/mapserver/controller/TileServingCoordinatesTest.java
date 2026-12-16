@@ -101,6 +101,32 @@ public class TileServingCoordinatesTest {
         }
     }
 
+    /** 官方 Usa.tpkx 低层级 PNG 缺 4 字节签名头，HTTP 边界必须补齐后再返回。 */
+    @Test
+    void tpkxPngWithoutSignatureIsServedAsValidPng(@TempDir Path tempDir) throws IOException {
+        byte[] truncated = java.util.Arrays.copyOfRange(
+                TilePackageFixtures.PNG_TILE, 4, TilePackageFixtures.PNG_TILE.length);
+        LinkedHashMap<String, byte[]> entries = TilePackageFixtures.entries();
+        entries.put("root.json", TilePackageFixtures.bytes(TilePackageFixtures.tpkxRootJson("CompactV2")));
+        entries.put("tile/L00/R0000C0000.bundle",
+                TilePackageFixtures.compactV2Bundle(0, truncated));
+        Path file = tempDir.resolve("usa-like.tpkx");
+        TilePackageFixtures.writeZip(file, entries);
+
+        MapServerDataCenter center = new MapServerDataCenter();
+        center.indexArcgisTpk(tempDir.toFile());
+        MapServerTilesetsRestController controller = controller(center);
+        try {
+            ResponseEntity<ByteArrayResource> response = controller.loadPngTile("usa-like.tpkx", 0, 0, 0);
+            assertEquals(HttpStatus.OK, response.getStatusCode());
+            assertNotNull(response.getBody());
+            assertArrayEquals(TilePackageFixtures.PNG_TILE, response.getBody().getByteArray());
+            assertEquals(MediaType.IMAGE_PNG, response.getHeaders().getContentType());
+        } finally {
+            center.getTilesMap().values().forEach(model -> model.releaseResource());
+        }
+    }
+
     private static MapServerTilesetsRestController controller(MapServerDataCenter center) {
         // 瓦片读取路径只用到 center；AsyncService / AppConfig 在这两个接口中未被使用。
         return new MapServerTilesetsRestController(null, null, center);
