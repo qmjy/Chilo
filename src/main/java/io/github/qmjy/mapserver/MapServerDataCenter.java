@@ -115,21 +115,22 @@ public class MapServerDataCenter {
 
 
     /**
-     * 初始化数据源
-     *
-     * @param mbtiles 待链接的数据库文件
-     */
-    /**
      * 通过 GeoTools SPI 加载一个数据源并登记到数据中心。
      *
      * @param file 数据文件
      * @return 是否成功登记
      */
     public boolean loadDataSource(File file) {
+        String name = file.getName();
+        // 去重必须早于 SPI 打开：瓦片包模型在构造函数里就会打印日志并解析包内元数据，
+        // 若等到 registerDataSource() 再判断，定时扫描的每一轮都会重复加载后立即丢弃。
+        if (tilesMap.containsKey(name) || dataSources.containsKey(name) || removedTiles.contains(name)) {
+            return false;
+        }
         try {
             return MapDataSourceFinder.getDataStore(file).map(this::registerDataSource).orElse(false);
         } catch (IOException e) {
-            logger.error("SPI 数据源加载失败：{}，{}", file.getName(), e.getMessage());
+            logger.error("SPI 数据源加载失败：{}，{}", name, e.getMessage());
             return false;
         }
     }
@@ -221,7 +222,9 @@ public class MapServerDataCenter {
         return shpDataStores.get(shapefile);
     }
 
-    /** 应用关闭时按 GeoTools 约定释放所有 DataStore 与瓦片包资源。 */
+    /**
+     * 应用关闭时按 GeoTools 约定释放所有 DataStore 与瓦片包资源。
+     */
     @PreDestroy
     public void shutdown() {
         shpDataStores.values().forEach(DataStore::dispose);
@@ -298,7 +301,9 @@ public class MapServerDataCenter {
         }
     }
 
-    /** GeoJSON reader 会把数值解析成 Integer/Long/String，统一转换为 int。 */
+    /**
+     * GeoJSON reader 会把数值解析成 Integer/Long/String，统一转换为 int。
+     */
     private static Integer intAttribute(SimpleFeature feature, String name) {
         Object value = feature.getAttribute(name);
         if (value instanceof Number number) {
@@ -493,7 +498,9 @@ public class MapServerDataCenter {
         return tmp;
     }
 
-    /** parents 中的 ID 统一按整数解析，容忍空格与非数字片段。 */
+    /**
+     * parents 中的 ID 统一按整数解析，容忍空格与非数字片段。
+     */
     private static Integer parseInt(String value) {
         try {
             return Integer.valueOf(value.trim());
