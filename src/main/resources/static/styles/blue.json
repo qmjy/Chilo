@@ -2341,7 +2341,7 @@
           "zoom"
         ],
         13,
-        1.7999999999999998,
+        1.8,
         20,
         7.2
       ]
@@ -3176,22 +3176,19 @@
     "filter": [
       "all",
       [
-        "all",
+        "==",
         [
-          "==",
-          [
-            "geometry-type"
-          ],
-          "LineString"
+          "geometry-type"
         ],
+        "LineString"
+      ],
+      [
+        "==",
         [
-          "==",
-          [
-            "get",
-            "class"
-          ],
-          "rail"
-        ]
+          "get",
+          "class"
+        ],
+        "rail"
       ],
       [
         "!",
@@ -3217,68 +3214,6 @@
         ],
         13,
         2,
-        20,
-        8
-      ]
-    }
-  },
-  {
-    "id": "railway_dashline",
-    "type": "line",
-    "metadata": {
-      "chilo:group": "rail"
-    },
-    "source": "osm-tiles",
-    "source-layer": "transportation",
-    "minzoom": 13,
-    "filter": [
-      "all",
-      [
-        "all",
-        [
-          "==",
-          [
-            "geometry-type"
-          ],
-          "LineString"
-        ],
-        [
-          "==",
-          [
-            "get",
-            "class"
-          ],
-          "rail"
-        ]
-      ],
-      [
-        "!",
-        [
-          "has",
-          "service"
-        ]
-      ]
-    ],
-    "layout": {
-      "line-join": "round",
-      "visibility": "visible"
-    },
-    "paint": {
-      "line-color": "#05a0d2",
-      "line-dasharray": [
-        3,
-        3
-      ],
-      "line-width": [
-        "interpolate",
-        [
-          "linear"
-        ],
-        [
-          "zoom"
-        ],
-        13,
-        1.4,
         20,
         6
       ]
@@ -3296,22 +3231,19 @@
     "filter": [
       "all",
       [
-        "all",
+        "==",
         [
-          "==",
-          [
-            "geometry-type"
-          ],
-          "LineString"
+          "geometry-type"
         ],
+        "LineString"
+      ],
+      [
+        "==",
         [
-          "==",
-          [
-            "get",
-            "class"
-          ],
-          "rail"
-        ]
+          "get",
+          "class"
+        ],
+        "rail"
       ],
       [
         "has",
@@ -3334,65 +3266,6 @@
         ],
         16,
         2,
-        20,
-        8
-      ]
-    }
-  },
-  {
-    "id": "railway_service_dashline",
-    "type": "line",
-    "metadata": {
-      "chilo:group": "rail"
-    },
-    "source": "osm-tiles",
-    "source-layer": "transportation",
-    "minzoom": 16,
-    "filter": [
-      "all",
-      [
-        "all",
-        [
-          "==",
-          [
-            "geometry-type"
-          ],
-          "LineString"
-        ],
-        [
-          "==",
-          [
-            "get",
-            "class"
-          ],
-          "rail"
-        ]
-      ],
-      [
-        "has",
-        "service"
-      ]
-    ],
-    "layout": {
-      "line-join": "round",
-      "visibility": "visible"
-    },
-    "paint": {
-      "line-color": "#05a0d2",
-      "line-dasharray": [
-        3,
-        3
-      ],
-      "line-width": [
-        "interpolate",
-        [
-          "linear"
-        ],
-        [
-          "zoom"
-        ],
-        16,
-        1.4,
         20,
         6
       ]
@@ -3406,7 +3279,7 @@
     },
     "source": "osm-tiles",
     "source-layer": "transportation",
-    "minzoom": 16,
+    "minzoom": 11,
     "filter": [
       "all",
       [
@@ -3417,12 +3290,42 @@
         "LineString"
       ],
       [
-        "==",
+        "any",
         [
-          "get",
-          "class"
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "transit"
         ],
-        "transit"
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "rail"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "subclass"
+            ],
+            [
+              "subway",
+              "metro",
+              "light_rail",
+              "tram",
+              "monorail"
+            ],
+            true,
+            false
+          ]
+        ]
       ]
     ],
     "layout": {
@@ -3439,62 +3342,10 @@
         [
           "zoom"
         ],
-        16,
-        2,
-        20,
-        8
-      ]
-    }
-  },
-  {
-    "id": "railway_transit_dashline",
-    "type": "line",
-    "metadata": {
-      "chilo:group": "rail"
-    },
-    "source": "osm-tiles",
-    "source-layer": "transportation",
-    "minzoom": 16,
-    "filter": [
-      "all",
-      [
-        "==",
-        [
-          "geometry-type"
-        ],
-        "LineString"
-      ],
-      [
-        "==",
-        [
-          "get",
-          "class"
-        ],
-        "transit"
-      ]
-    ],
-    "layout": {
-      "line-join": "round",
-      "visibility": "visible"
-    },
-    "paint": {
-      "line-color": "#05a0d2",
-      "line-dasharray": [
+        11,
         3,
-        3
-      ],
-      "line-width": [
-        "interpolate",
-        [
-          "linear"
-        ],
-        [
-          "zoom"
-        ],
-        16,
-        1.4,
         20,
-        6
+        9
       ]
     }
   },
@@ -3523,6 +3374,20 @@
           "class"
         ],
         "rail"
+      ],
+      [
+        "match",
+        [
+          "get",
+          "subclass"
+        ],
+        [
+          "narrow_gauge",
+          "preserved",
+          "funicular"
+        ],
+        true,
+        false
       ]
     ],
     "layout": {
@@ -3542,7 +3407,393 @@
         15,
         2,
         20,
-        8
+        6
+      ]
+    }
+  },
+  {
+    "id": "railway_light_rail",
+    "type": "line",
+    "metadata": {
+      "chilo:group": "rail"
+    },
+    "source": "osm-tiles",
+    "source-layer": "transportation",
+    "minzoom": 11,
+    "filter": [
+      "all",
+      [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "LineString"
+      ],
+      [
+        "all",
+        [
+          "any",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "transit"
+          ],
+          [
+            "all",
+            [
+              "==",
+              [
+                "get",
+                "class"
+              ],
+              "rail"
+            ],
+            [
+              "match",
+              [
+                "get",
+                "subclass"
+              ],
+              [
+                "subway",
+                "metro",
+                "light_rail",
+                "tram",
+                "monorail"
+              ],
+              true,
+              false
+            ]
+          ]
+        ],
+        [
+          "match",
+          [
+            "get",
+            "subclass"
+          ],
+          [
+            "light_rail",
+            "tram",
+            "monorail"
+          ],
+          true,
+          false
+        ]
+      ]
+    ],
+    "layout": {
+      "line-join": "round",
+      "visibility": "visible"
+    },
+    "paint": {
+      "line-color": "#0b6c90",
+      "line-width": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        11,
+        2.6,
+        20,
+        7.8
+      ]
+    }
+  },
+  {
+    "id": "railway_metro",
+    "type": "line",
+    "metadata": {
+      "chilo:group": "rail"
+    },
+    "source": "osm-tiles",
+    "source-layer": "transportation",
+    "minzoom": 11,
+    "filter": [
+      "all",
+      [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "LineString"
+      ],
+      [
+        "all",
+        [
+          "any",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "transit"
+          ],
+          [
+            "all",
+            [
+              "==",
+              [
+                "get",
+                "class"
+              ],
+              "rail"
+            ],
+            [
+              "match",
+              [
+                "get",
+                "subclass"
+              ],
+              [
+                "subway",
+                "metro",
+                "light_rail",
+                "tram",
+                "monorail"
+              ],
+              true,
+              false
+            ]
+          ]
+        ],
+        [
+          "match",
+          [
+            "get",
+            "subclass"
+          ],
+          [
+            "subway",
+            "metro"
+          ],
+          true,
+          false
+        ]
+      ]
+    ],
+    "layout": {
+      "line-join": "round",
+      "visibility": "visible"
+    },
+    "paint": {
+      "line-color": "#0a4f70",
+      "line-width": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        11,
+        4,
+        20,
+        12
+      ]
+    }
+  },
+  {
+    "id": "railway_dashline",
+    "type": "line",
+    "metadata": {
+      "chilo:group": "rail"
+    },
+    "source": "osm-tiles",
+    "source-layer": "transportation",
+    "minzoom": 13,
+    "filter": [
+      "all",
+      [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "LineString"
+      ],
+      [
+        "==",
+        [
+          "get",
+          "class"
+        ],
+        "rail"
+      ],
+      [
+        "!",
+        [
+          "has",
+          "service"
+        ]
+      ]
+    ],
+    "layout": {
+      "line-join": "round",
+      "visibility": "visible"
+    },
+    "paint": {
+      "line-color": "#05a0d2",
+      "line-dasharray": [
+        3,
+        3
+      ],
+      "line-width": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        13,
+        1.4,
+        20,
+        4.2
+      ]
+    }
+  },
+  {
+    "id": "railway_service_dashline",
+    "type": "line",
+    "metadata": {
+      "chilo:group": "rail"
+    },
+    "source": "osm-tiles",
+    "source-layer": "transportation",
+    "minzoom": 16,
+    "filter": [
+      "all",
+      [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "LineString"
+      ],
+      [
+        "==",
+        [
+          "get",
+          "class"
+        ],
+        "rail"
+      ],
+      [
+        "has",
+        "service"
+      ]
+    ],
+    "layout": {
+      "line-join": "round",
+      "visibility": "visible"
+    },
+    "paint": {
+      "line-color": "#05a0d2",
+      "line-dasharray": [
+        3,
+        3
+      ],
+      "line-width": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        16,
+        1.4,
+        20,
+        4.2
+      ]
+    }
+  },
+  {
+    "id": "railway_transit_dashline",
+    "type": "line",
+    "metadata": {
+      "chilo:group": "rail"
+    },
+    "source": "osm-tiles",
+    "source-layer": "transportation",
+    "minzoom": 11,
+    "filter": [
+      "all",
+      [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "LineString"
+      ],
+      [
+        "any",
+        [
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "transit"
+        ],
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "rail"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "subclass"
+            ],
+            [
+              "subway",
+              "metro",
+              "light_rail",
+              "tram",
+              "monorail"
+            ],
+            true,
+            false
+          ]
+        ]
+      ]
+    ],
+    "layout": {
+      "line-join": "round",
+      "visibility": "visible"
+    },
+    "paint": {
+      "line-color": "#05a0d2",
+      "line-dasharray": [
+        3,
+        3
+      ],
+      "line-width": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        11,
+        2,
+        20,
+        6
       ]
     }
   },
@@ -3571,6 +3822,20 @@
           "class"
         ],
         "rail"
+      ],
+      [
+        "match",
+        [
+          "get",
+          "subclass"
+        ],
+        [
+          "narrow_gauge",
+          "preserved",
+          "funicular"
+        ],
+        true,
+        false
       ]
     ],
     "layout": {
@@ -3594,55 +3859,7 @@
         15,
         1.4,
         20,
-        6
-      ]
-    }
-  },
-  {
-    "id": "railway_light_rail",
-    "type": "line",
-    "metadata": {
-      "chilo:group": "rail"
-    },
-    "source": "osm-tiles",
-    "source-layer": "transportation",
-    "minzoom": 14,
-    "filter": [
-      "all",
-      [
-        "==",
-        [
-          "geometry-type"
-        ],
-        "LineString"
-      ],
-      [
-        "==",
-        [
-          "get",
-          "class"
-        ],
-        "transit"
-      ]
-    ],
-    "layout": {
-      "line-join": "round",
-      "visibility": "visible"
-    },
-    "paint": {
-      "line-color": "#0b6c90",
-      "line-width": [
-        "interpolate",
-        [
-          "linear"
-        ],
-        [
-          "zoom"
-        ],
-        14,
-        2,
-        20,
-        8
+        4.2
       ]
     }
   },
@@ -3654,7 +3871,7 @@
     },
     "source": "osm-tiles",
     "source-layer": "transportation",
-    "minzoom": 14,
+    "minzoom": 11,
     "filter": [
       "all",
       [
@@ -3665,12 +3882,59 @@
         "LineString"
       ],
       [
-        "==",
+        "all",
         [
-          "get",
-          "class"
+          "any",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "transit"
+          ],
+          [
+            "all",
+            [
+              "==",
+              [
+                "get",
+                "class"
+              ],
+              "rail"
+            ],
+            [
+              "match",
+              [
+                "get",
+                "subclass"
+              ],
+              [
+                "subway",
+                "metro",
+                "light_rail",
+                "tram",
+                "monorail"
+              ],
+              true,
+              false
+            ]
+          ]
         ],
-        "transit"
+        [
+          "match",
+          [
+            "get",
+            "subclass"
+          ],
+          [
+            "light_rail",
+            "tram",
+            "monorail"
+          ],
+          true,
+          false
+        ]
       ]
     ],
     "layout": {
@@ -3691,10 +3955,108 @@
         [
           "zoom"
         ],
-        14,
-        1.4,
+        11,
+        1.6,
         20,
-        6
+        4.8
+      ]
+    }
+  },
+  {
+    "id": "railway_metro_dashline",
+    "type": "line",
+    "metadata": {
+      "chilo:group": "rail"
+    },
+    "source": "osm-tiles",
+    "source-layer": "transportation",
+    "minzoom": 11,
+    "filter": [
+      "all",
+      [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "LineString"
+      ],
+      [
+        "all",
+        [
+          "any",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "transit"
+          ],
+          [
+            "all",
+            [
+              "==",
+              [
+                "get",
+                "class"
+              ],
+              "rail"
+            ],
+            [
+              "match",
+              [
+                "get",
+                "subclass"
+              ],
+              [
+                "subway",
+                "metro",
+                "light_rail",
+                "tram",
+                "monorail"
+              ],
+              true,
+              false
+            ]
+          ]
+        ],
+        [
+          "match",
+          [
+            "get",
+            "subclass"
+          ],
+          [
+            "subway",
+            "metro"
+          ],
+          true,
+          false
+        ]
+      ]
+    ],
+    "layout": {
+      "line-join": "round",
+      "visibility": "visible"
+    },
+    "paint": {
+      "line-color": "#66d3ff",
+      "line-dasharray": [
+        3,
+        3
+      ],
+      "line-width": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        11,
+        2.4,
+        20,
+        7.2
       ]
     }
   },
@@ -3808,6 +4170,1540 @@
     }
   },
   {
+    "id": "building",
+    "type": "fill",
+    "metadata": {
+      "chilo:group": "building"
+    },
+    "source": "osm-tiles",
+    "source-layer": "building",
+    "maxzoom": 15,
+    "paint": {
+      "fill-color": "#05A2F0",
+      "fill-opacity": 0.7,
+      "fill-antialias": true
+    }
+  },
+  {
+    "id": "building-outline",
+    "type": "line",
+    "metadata": {
+      "chilo:group": "building"
+    },
+    "source": "osm-tiles",
+    "source-layer": "building",
+    "minzoom": 15,
+    "paint": {
+      "line-color": "#6fc8f5",
+      "line-opacity": 0.5,
+      "line-width": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        15,
+        0.4,
+        20,
+        1
+      ]
+    }
+  },
+  {
+    "id": "building-extrusion",
+    "type": "fill-extrusion",
+    "metadata": {
+      "chilo:group": "building"
+    },
+    "source": "osm-tiles",
+    "source-layer": "building",
+    "minzoom": 15,
+    "paint": {
+      "fill-extrusion-color": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        8,
+        "#05A2F0",
+        22,
+        "#077fbb"
+      ],
+      "fill-extrusion-height": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        15,
+        0,
+        16,
+        [
+          "get",
+          "render_height"
+        ]
+      ],
+      "fill-extrusion-base": [
+        "get",
+        "render_min_height"
+      ],
+      "fill-extrusion-opacity": 1
+    }
+  },
+  {
+    "id": "place_country_major",
+    "type": "symbol",
+    "metadata": {
+      "chilo:group": "labels-place"
+    },
+    "source": "osm-tiles",
+    "source-layer": "place",
+    "maxzoom": 6,
+    "filter": [
+      "all",
+      [
+        "all",
+        [
+          "==",
+          [
+            "geometry-type"
+          ],
+          "Point"
+        ],
+        [
+          "match",
+          [
+            "get",
+            "class"
+          ],
+          [
+            "country"
+          ],
+          true,
+          false
+        ]
+      ],
+      [
+        "<=",
+        [
+          "get",
+          "rank"
+        ],
+        1
+      ],
+      [
+        "has",
+        "iso_a2"
+      ]
+    ],
+    "layout": {
+      "text-field": [
+        "coalesce",
+        [
+          "get",
+          "name"
+        ],
+        [
+          "get",
+          "name:latin"
+        ],
+        [
+          "get",
+          "name:nonlatin"
+        ],
+        ""
+      ],
+      "text-font": [
+        "Arial Unicode MS Regular"
+      ],
+      "text-size": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        0,
+        22,
+        2,
+        26,
+        4,
+        23,
+        6,
+        19
+      ],
+      "text-anchor": "center",
+      "text-justify": "center",
+      "visibility": "visible",
+      "text-transform": "uppercase",
+      "text-letter-spacing": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        0,
+        0.22,
+        6,
+        0.1,
+        10,
+        0.04
+      ],
+      "text-max-width": 8,
+      "text-padding": 2,
+      "symbol-sort-key": 0,
+      "icon-image": [
+        "step",
+        [
+          "zoom"
+        ],
+        "star-stroked-11",
+        14,
+        "star-stroked-15"
+      ],
+      "icon-size": 0.8,
+      "text-offset": [
+        0.4,
+        0
+      ]
+    },
+    "paint": {
+      "text-color": "#FFFFFF",
+      "text-halo-color": "#062b45",
+      "text-halo-width": 1.8
+    }
+  },
+  {
+    "id": "place_country_minor",
+    "type": "symbol",
+    "metadata": {
+      "chilo:group": "labels-place"
+    },
+    "source": "osm-tiles",
+    "source-layer": "place",
+    "maxzoom": 8,
+    "filter": [
+      "all",
+      [
+        "all",
+        [
+          "==",
+          [
+            "geometry-type"
+          ],
+          "Point"
+        ],
+        [
+          "match",
+          [
+            "get",
+            "class"
+          ],
+          [
+            "country"
+          ],
+          true,
+          false
+        ]
+      ],
+      [
+        ">=",
+        [
+          "get",
+          "rank"
+        ],
+        2
+      ],
+      [
+        "has",
+        "iso_a2"
+      ]
+    ],
+    "layout": {
+      "text-field": [
+        "coalesce",
+        [
+          "get",
+          "name"
+        ],
+        [
+          "get",
+          "name:latin"
+        ],
+        [
+          "get",
+          "name:nonlatin"
+        ],
+        ""
+      ],
+      "text-font": [
+        "Arial Unicode MS Regular"
+      ],
+      "text-size": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        0,
+        13,
+        3,
+        20,
+        6,
+        17,
+        8,
+        14
+      ],
+      "text-anchor": "center",
+      "text-justify": "center",
+      "visibility": "visible",
+      "text-transform": "uppercase",
+      "text-letter-spacing": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        0,
+        0.22,
+        6,
+        0.1,
+        10,
+        0.04
+      ],
+      "text-max-width": 8,
+      "text-padding": 2,
+      "symbol-sort-key": 0,
+      "icon-image": [
+        "step",
+        [
+          "zoom"
+        ],
+        "circle-stroked-11",
+        14,
+        "circle-stroked-15"
+      ],
+      "icon-size": 0.8,
+      "text-offset": [
+        0.4,
+        0
+      ]
+    },
+    "paint": {
+      "text-color": "#FFFFFF",
+      "text-halo-color": "#062b45",
+      "text-halo-width": 1.8
+    }
+  },
+  {
+    "id": "place_country_other",
+    "type": "symbol",
+    "metadata": {
+      "chilo:group": "labels-place"
+    },
+    "source": "osm-tiles",
+    "source-layer": "place",
+    "maxzoom": 8,
+    "filter": [
+      "all",
+      [
+        "all",
+        [
+          "==",
+          [
+            "geometry-type"
+          ],
+          "Point"
+        ],
+        [
+          "match",
+          [
+            "get",
+            "class"
+          ],
+          [
+            "country"
+          ],
+          true,
+          false
+        ]
+      ],
+      [
+        "!",
+        [
+          "all",
+          [
+            "has",
+            "rank"
+          ],
+          [
+            "has",
+            "iso_a2"
+          ]
+        ]
+      ]
+    ],
+    "layout": {
+      "text-field": [
+        "coalesce",
+        [
+          "get",
+          "name"
+        ],
+        [
+          "get",
+          "name:latin"
+        ],
+        [
+          "get",
+          "name:nonlatin"
+        ],
+        ""
+      ],
+      "text-font": [
+        "Arial Unicode MS Regular"
+      ],
+      "text-size": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        0,
+        11,
+        3,
+        15,
+        6,
+        13,
+        8,
+        10
+      ],
+      "text-anchor": "center",
+      "text-justify": "center",
+      "visibility": "visible",
+      "text-transform": "uppercase",
+      "text-letter-spacing": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        0,
+        0.22,
+        6,
+        0.1,
+        10,
+        0.04
+      ],
+      "text-max-width": 8,
+      "text-padding": 2,
+      "symbol-sort-key": 0
+    },
+    "paint": {
+      "text-color": "#FFFFFF",
+      "text-halo-color": "#062b45",
+      "text-halo-width": 1.8
+    }
+  },
+  {
+    "id": "place_state",
+    "type": "symbol",
+    "metadata": {
+      "chilo:group": "labels-place"
+    },
+    "source": "osm-tiles",
+    "source-layer": "place",
+    "maxzoom": 12,
+    "filter": [
+      "all",
+      [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Point"
+      ],
+      [
+        "match",
+        [
+          "get",
+          "class"
+        ],
+        [
+          "state",
+          "province"
+        ],
+        true,
+        false
+      ]
+    ],
+    "layout": {
+      "text-field": [
+        "coalesce",
+        [
+          "get",
+          "name"
+        ],
+        [
+          "get",
+          "name:latin"
+        ],
+        [
+          "get",
+          "name:nonlatin"
+        ],
+        ""
+      ],
+      "text-font": [
+        "Arial Unicode MS Regular"
+      ],
+      "text-size": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        0,
+        12,
+        4,
+        19,
+        7,
+        17,
+        10,
+        14,
+        12,
+        12
+      ],
+      "text-anchor": "center",
+      "text-justify": "center",
+      "visibility": "visible",
+      "text-transform": "uppercase",
+      "text-letter-spacing": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        0,
+        0.22,
+        6,
+        0.1,
+        10,
+        0.04
+      ],
+      "text-max-width": 8,
+      "text-padding": 2,
+      "symbol-sort-key": 0,
+      "icon-image": [
+        "step",
+        [
+          "zoom"
+        ],
+        "circle-stroked-11",
+        14,
+        "circle-stroked-15"
+      ],
+      "icon-size": 0.8,
+      "text-offset": [
+        0.4,
+        0
+      ]
+    },
+    "paint": {
+      "text-color": "#FFFFFF",
+      "text-halo-color": "#062b45",
+      "text-halo-width": 1.8
+    }
+  },
+  {
+    "id": "place_capital",
+    "type": "symbol",
+    "metadata": {
+      "chilo:group": "labels-place"
+    },
+    "source": "osm-tiles",
+    "source-layer": "place",
+    "maxzoom": 12,
+    "filter": [
+      "all",
+      [
+        "all",
+        [
+          "==",
+          [
+            "geometry-type"
+          ],
+          "Point"
+        ],
+        [
+          "match",
+          [
+            "get",
+            "class"
+          ],
+          [
+            "city"
+          ],
+          true,
+          false
+        ]
+      ],
+      [
+        "==",
+        [
+          "get",
+          "capital"
+        ],
+        2
+      ]
+    ],
+    "layout": {
+      "text-field": [
+        "coalesce",
+        [
+          "get",
+          "name"
+        ],
+        [
+          "get",
+          "name:latin"
+        ],
+        [
+          "get",
+          "name:nonlatin"
+        ],
+        ""
+      ],
+      "text-font": [
+        "Arial Unicode MS Regular"
+      ],
+      "text-size": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        0,
+        11,
+        6,
+        16,
+        10,
+        16,
+        12,
+        15
+      ],
+      "text-anchor": "center",
+      "text-justify": "center",
+      "visibility": "visible",
+      "text-letter-spacing": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        0,
+        0.22,
+        6,
+        0.1,
+        10,
+        0.04
+      ],
+      "text-max-width": 8,
+      "text-padding": 2,
+      "symbol-sort-key": 0,
+      "icon-image": [
+        "step",
+        [
+          "zoom"
+        ],
+        "star-11",
+        14,
+        "star-15"
+      ],
+      "icon-size": 0.8,
+      "text-offset": [
+        0.4,
+        0
+      ]
+    },
+    "paint": {
+      "text-color": "#FFFFFF",
+      "text-halo-color": "#062b45",
+      "text-halo-width": 1.8
+    }
+  },
+  {
+    "id": "place_city_large",
+    "type": "symbol",
+    "metadata": {
+      "chilo:group": "labels-place"
+    },
+    "source": "osm-tiles",
+    "source-layer": "place",
+    "maxzoom": 12,
+    "filter": [
+      "all",
+      [
+        "all",
+        [
+          "all",
+          [
+            "==",
+            [
+              "geometry-type"
+            ],
+            "Point"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "class"
+            ],
+            [
+              "city"
+            ],
+            true,
+            false
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "capital"
+          ],
+          2
+        ]
+      ],
+      [
+        "<=",
+        [
+          "get",
+          "rank"
+        ],
+        3
+      ]
+    ],
+    "layout": {
+      "text-field": [
+        "coalesce",
+        [
+          "get",
+          "name"
+        ],
+        [
+          "get",
+          "name:latin"
+        ],
+        [
+          "get",
+          "name:nonlatin"
+        ],
+        ""
+      ],
+      "text-font": [
+        "Arial Unicode MS Regular"
+      ],
+      "text-size": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        0,
+        11,
+        6,
+        15,
+        10,
+        15,
+        12,
+        14
+      ],
+      "text-anchor": "center",
+      "text-justify": "center",
+      "visibility": "visible",
+      "text-letter-spacing": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        0,
+        0.22,
+        6,
+        0.1,
+        10,
+        0.04
+      ],
+      "text-max-width": 8,
+      "text-padding": 2,
+      "symbol-sort-key": 0,
+      "icon-image": [
+        "step",
+        [
+          "zoom"
+        ],
+        "circle-11",
+        14,
+        "circle-15"
+      ],
+      "icon-size": 0.8,
+      "text-offset": [
+        0.4,
+        0
+      ]
+    },
+    "paint": {
+      "text-color": "#FFFFFF",
+      "text-halo-color": "#062b45",
+      "text-halo-width": 1.8
+    }
+  },
+  {
+    "id": "place_city",
+    "type": "symbol",
+    "metadata": {
+      "chilo:group": "labels-place"
+    },
+    "source": "osm-tiles",
+    "source-layer": "place",
+    "maxzoom": 14,
+    "filter": [
+      "all",
+      [
+        "all",
+        [
+          "all",
+          [
+            "==",
+            [
+              "geometry-type"
+            ],
+            "Point"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "class"
+            ],
+            [
+              "city"
+            ],
+            true,
+            false
+          ]
+        ],
+        [
+          "!=",
+          [
+            "get",
+            "capital"
+          ],
+          2
+        ]
+      ],
+      [
+        ">",
+        [
+          "get",
+          "rank"
+        ],
+        3
+      ]
+    ],
+    "layout": {
+      "text-field": [
+        "coalesce",
+        [
+          "get",
+          "name"
+        ],
+        [
+          "get",
+          "name:latin"
+        ],
+        [
+          "get",
+          "name:nonlatin"
+        ],
+        ""
+      ],
+      "text-font": [
+        "Arial Unicode MS Regular"
+      ],
+      "text-size": 12,
+      "text-anchor": "center",
+      "text-justify": "center",
+      "visibility": "visible",
+      "icon-image": [
+        "step",
+        [
+          "zoom"
+        ],
+        "circle-11",
+        14,
+        "circle-15"
+      ],
+      "icon-size": 0.8,
+      "text-offset": [
+        0.4,
+        0
+      ]
+    },
+    "paint": {
+      "text-color": "#FFFFFF",
+      "text-halo-color": "#444444",
+      "text-halo-width": 1
+    }
+  },
+  {
+    "id": "place_town",
+    "type": "symbol",
+    "metadata": {
+      "chilo:group": "labels-place"
+    },
+    "source": "osm-tiles",
+    "source-layer": "place",
+    "maxzoom": 15,
+    "filter": [
+      "all",
+      [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Point"
+      ],
+      [
+        "match",
+        [
+          "get",
+          "class"
+        ],
+        [
+          "town"
+        ],
+        true,
+        false
+      ]
+    ],
+    "layout": {
+      "text-field": [
+        "coalesce",
+        [
+          "get",
+          "name"
+        ],
+        [
+          "get",
+          "name:latin"
+        ],
+        [
+          "get",
+          "name:nonlatin"
+        ],
+        ""
+      ],
+      "text-font": [
+        "Arial Unicode MS Regular"
+      ],
+      "text-size": 12,
+      "text-anchor": "center",
+      "text-justify": "center",
+      "visibility": "visible",
+      "icon-image": [
+        "step",
+        [
+          "zoom"
+        ],
+        "dot-11",
+        14,
+        "circle-15"
+      ],
+      "icon-size": 0.8,
+      "text-offset": [
+        0.4,
+        0
+      ]
+    },
+    "paint": {
+      "text-color": "#FFFFFF",
+      "text-halo-color": "#444444",
+      "text-halo-width": 1
+    }
+  },
+  {
+    "id": "place_village",
+    "type": "symbol",
+    "metadata": {
+      "chilo:group": "labels-place"
+    },
+    "source": "osm-tiles",
+    "source-layer": "place",
+    "maxzoom": 15,
+    "filter": [
+      "all",
+      [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Point"
+      ],
+      [
+        "match",
+        [
+          "get",
+          "class"
+        ],
+        [
+          "village"
+        ],
+        true,
+        false
+      ]
+    ],
+    "layout": {
+      "text-field": [
+        "coalesce",
+        [
+          "get",
+          "name"
+        ],
+        [
+          "get",
+          "name:latin"
+        ],
+        [
+          "get",
+          "name:nonlatin"
+        ],
+        ""
+      ],
+      "text-font": [
+        "Arial Unicode MS Regular"
+      ],
+      "text-size": 11,
+      "text-anchor": "center",
+      "text-justify": "center",
+      "visibility": "visible",
+      "icon-image": [
+        "step",
+        [
+          "zoom"
+        ],
+        "dot-10",
+        14,
+        "square-15"
+      ],
+      "icon-size": 0.8,
+      "text-offset": [
+        0.4,
+        0
+      ]
+    },
+    "paint": {
+      "text-color": "#FFFFFF",
+      "text-halo-color": "#444444",
+      "text-halo-width": 1
+    }
+  },
+  {
+    "id": "place_suburb",
+    "type": "symbol",
+    "metadata": {
+      "chilo:group": "labels-place"
+    },
+    "source": "osm-tiles",
+    "source-layer": "place",
+    "maxzoom": 15,
+    "filter": [
+      "all",
+      [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Point"
+      ],
+      [
+        "match",
+        [
+          "get",
+          "class"
+        ],
+        [
+          "suburb",
+          "borough",
+          "quarter"
+        ],
+        true,
+        false
+      ]
+    ],
+    "layout": {
+      "text-field": [
+        "coalesce",
+        [
+          "get",
+          "name"
+        ],
+        [
+          "get",
+          "name:latin"
+        ],
+        [
+          "get",
+          "name:nonlatin"
+        ],
+        ""
+      ],
+      "text-font": [
+        "Arial Unicode MS Regular"
+      ],
+      "text-size": 11,
+      "text-anchor": "center",
+      "text-justify": "center",
+      "visibility": "visible",
+      "text-transform": "uppercase",
+      "icon-image": [
+        "step",
+        [
+          "zoom"
+        ],
+        "square-11",
+        14,
+        "square-15"
+      ],
+      "icon-size": 0.8,
+      "text-offset": [
+        0.4,
+        0
+      ]
+    },
+    "paint": {
+      "text-color": "#FFFFFF",
+      "text-halo-color": "#444444",
+      "text-halo-width": 1
+    }
+  },
+  {
+    "id": "place_neighbourhood",
+    "type": "symbol",
+    "metadata": {
+      "chilo:group": "labels-place"
+    },
+    "source": "osm-tiles",
+    "source-layer": "place",
+    "maxzoom": 16,
+    "filter": [
+      "all",
+      [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Point"
+      ],
+      [
+        "match",
+        [
+          "get",
+          "class"
+        ],
+        [
+          "neighbourhood"
+        ],
+        true,
+        false
+      ]
+    ],
+    "layout": {
+      "text-field": [
+        "coalesce",
+        [
+          "get",
+          "name"
+        ],
+        [
+          "get",
+          "name:latin"
+        ],
+        [
+          "get",
+          "name:nonlatin"
+        ],
+        ""
+      ],
+      "text-font": [
+        "Arial Unicode MS Regular"
+      ],
+      "text-size": 10,
+      "text-anchor": "center",
+      "text-justify": "center",
+      "visibility": "visible",
+      "icon-image": [
+        "step",
+        [
+          "zoom"
+        ],
+        "dot-9",
+        14,
+        "dot-11"
+      ],
+      "icon-size": 0.8,
+      "text-offset": [
+        0.4,
+        0
+      ]
+    },
+    "paint": {
+      "text-color": "#FFFFFF",
+      "text-halo-color": "#444444",
+      "text-halo-width": 1
+    }
+  },
+  {
+    "id": "place_hamlet",
+    "type": "symbol",
+    "metadata": {
+      "chilo:group": "labels-place"
+    },
+    "source": "osm-tiles",
+    "source-layer": "place",
+    "maxzoom": 16,
+    "filter": [
+      "all",
+      [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Point"
+      ],
+      [
+        "match",
+        [
+          "get",
+          "class"
+        ],
+        [
+          "hamlet"
+        ],
+        true,
+        false
+      ]
+    ],
+    "layout": {
+      "text-field": [
+        "coalesce",
+        [
+          "get",
+          "name"
+        ],
+        [
+          "get",
+          "name:latin"
+        ],
+        [
+          "get",
+          "name:nonlatin"
+        ],
+        ""
+      ],
+      "text-font": [
+        "Arial Unicode MS Regular"
+      ],
+      "text-size": 10,
+      "text-anchor": "center",
+      "text-justify": "center",
+      "visibility": "visible",
+      "icon-image": [
+        "step",
+        [
+          "zoom"
+        ],
+        "marker-11",
+        14,
+        "marker-15"
+      ],
+      "icon-size": 0.8,
+      "text-offset": [
+        0.4,
+        0
+      ]
+    },
+    "paint": {
+      "text-color": "#FFFFFF",
+      "text-halo-color": "#444444",
+      "text-halo-width": 1
+    }
+  },
+  {
+    "id": "place_isolated_dwelling",
+    "type": "symbol",
+    "metadata": {
+      "chilo:group": "labels-place"
+    },
+    "source": "osm-tiles",
+    "source-layer": "place",
+    "maxzoom": 16,
+    "filter": [
+      "all",
+      [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Point"
+      ],
+      [
+        "match",
+        [
+          "get",
+          "class"
+        ],
+        [
+          "isolated_dwelling"
+        ],
+        true,
+        false
+      ]
+    ],
+    "layout": {
+      "text-field": [
+        "coalesce",
+        [
+          "get",
+          "name"
+        ],
+        [
+          "get",
+          "name:latin"
+        ],
+        [
+          "get",
+          "name:nonlatin"
+        ],
+        ""
+      ],
+      "text-font": [
+        "Arial Unicode MS Regular"
+      ],
+      "text-size": 9,
+      "text-anchor": "center",
+      "text-justify": "center",
+      "visibility": "visible",
+      "icon-image": [
+        "step",
+        [
+          "zoom"
+        ],
+        "square-stroked-11",
+        14,
+        "square-stroked-15"
+      ],
+      "icon-size": 0.8,
+      "text-offset": [
+        0.4,
+        0
+      ]
+    },
+    "paint": {
+      "text-color": "#FFFFFF",
+      "text-halo-color": "#444444",
+      "text-halo-width": 1
+    }
+  },
+  {
+    "id": "place_island",
+    "type": "symbol",
+    "metadata": {
+      "chilo:group": "labels-place"
+    },
+    "source": "osm-tiles",
+    "source-layer": "place",
+    "maxzoom": 15,
+    "filter": [
+      "all",
+      [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Point"
+      ],
+      [
+        "match",
+        [
+          "get",
+          "class"
+        ],
+        [
+          "island",
+          "islet"
+        ],
+        true,
+        false
+      ]
+    ],
+    "layout": {
+      "text-field": [
+        "coalesce",
+        [
+          "get",
+          "name"
+        ],
+        [
+          "get",
+          "name:latin"
+        ],
+        [
+          "get",
+          "name:nonlatin"
+        ],
+        ""
+      ],
+      "text-font": [
+        "Arial Unicode MS Regular"
+      ],
+      "text-size": 10,
+      "text-anchor": "center",
+      "text-justify": "center",
+      "visibility": "visible",
+      "text-transform": "uppercase",
+      "icon-image": [
+        "step",
+        [
+          "zoom"
+        ],
+        "triangle-11",
+        14,
+        "triangle-15"
+      ],
+      "icon-size": 0.8,
+      "text-offset": [
+        0.4,
+        0
+      ]
+    },
+    "paint": {
+      "text-color": "#FFFFFF",
+      "text-halo-color": "#444444",
+      "text-halo-width": 1
+    }
+  },
+  {
+    "id": "place_other",
+    "type": "symbol",
+    "metadata": {
+      "chilo:group": "labels-place"
+    },
+    "source": "osm-tiles",
+    "source-layer": "place",
+    "maxzoom": 14,
+    "filter": [
+      "all",
+      [
+        "==",
+        [
+          "geometry-type"
+        ],
+        "Point"
+      ],
+      [
+        "match",
+        [
+          "get",
+          "class"
+        ],
+        [
+          "continent",
+          "aboriginal_lands"
+        ],
+        true,
+        false
+      ]
+    ],
+    "layout": {
+      "text-field": [
+        "coalesce",
+        [
+          "get",
+          "name"
+        ],
+        [
+          "get",
+          "name:latin"
+        ],
+        [
+          "get",
+          "name:nonlatin"
+        ],
+        ""
+      ],
+      "text-font": [
+        "Arial Unicode MS Regular"
+      ],
+      "text-size": 10,
+      "text-anchor": "center",
+      "text-justify": "center",
+      "visibility": "visible",
+      "text-transform": "uppercase",
+      "icon-image": [
+        "step",
+        [
+          "zoom"
+        ],
+        "triangle-stroked-11",
+        14,
+        "triangle-stroked-15"
+      ],
+      "icon-size": 0.8,
+      "text-offset": [
+        0.4,
+        0
+      ]
+    },
+    "paint": {
+      "text-color": "#FFFFFF",
+      "text-halo-color": "#444444",
+      "text-halo-width": 1
+    }
+  },
+  {
     "id": "road_oneway",
     "type": "symbol",
     "metadata": {
@@ -3891,7 +5787,7 @@
         ]
       ],
       "icon-padding": 2,
-      "icon-rotate": 90,
+      "icon-rotate": 0,
       "icon-rotation-alignment": "map",
       "icon-size": [
         "interpolate",
@@ -3998,7 +5894,7 @@
         ]
       ],
       "icon-padding": 2,
-      "icon-rotate": -90,
+      "icon-rotate": 180,
       "icon-rotation-alignment": "map",
       "icon-size": [
         "interpolate",
@@ -4019,94 +5915,6 @@
     },
     "paint": {
       "icon-opacity": 0.75
-    }
-  },
-  {
-    "id": "building",
-    "type": "fill",
-    "metadata": {
-      "chilo:group": "building"
-    },
-    "source": "osm-tiles",
-    "source-layer": "building",
-    "maxzoom": 15,
-    "paint": {
-      "fill-color": "#05A2F0",
-      "fill-opacity": 0.7,
-      "fill-antialias": true
-    }
-  },
-  {
-    "id": "building-outline",
-    "type": "line",
-    "metadata": {
-      "chilo:group": "building"
-    },
-    "source": "osm-tiles",
-    "source-layer": "building",
-    "minzoom": 15,
-    "paint": {
-      "line-color": "#6fc8f5",
-      "line-opacity": 0.5,
-      "line-width": [
-        "interpolate",
-        [
-          "linear"
-        ],
-        [
-          "zoom"
-        ],
-        15,
-        0.4,
-        20,
-        1
-      ]
-    }
-  },
-  {
-    "id": "building-extrusion",
-    "type": "fill-extrusion",
-    "metadata": {
-      "chilo:group": "building"
-    },
-    "source": "osm-tiles",
-    "source-layer": "building",
-    "minzoom": 15,
-    "paint": {
-      "fill-extrusion-color": [
-        "interpolate",
-        [
-          "linear"
-        ],
-        [
-          "zoom"
-        ],
-        8,
-        "#05A2F0",
-        22,
-        "#077fbb"
-      ],
-      "fill-extrusion-height": [
-        "interpolate",
-        [
-          "linear"
-        ],
-        [
-          "zoom"
-        ],
-        15,
-        0,
-        16,
-        [
-          "get",
-          "render_height"
-        ]
-      ],
-      "fill-extrusion-base": [
-        "get",
-        "render_min_height"
-      ],
-      "fill-extrusion-opacity": 1
     }
   },
   {
@@ -5109,7 +6917,7 @@
     },
     "source": "osm-tiles",
     "source-layer": "transportation",
-    "minzoom": 13,
+    "minzoom": 11,
     "filter": [
       "all",
       [
@@ -5120,12 +6928,42 @@
         "LineString"
       ],
       [
-        "==",
+        "any",
         [
-          "get",
-          "class"
+          "==",
+          [
+            "get",
+            "class"
+          ],
+          "transit"
         ],
-        "transit"
+        [
+          "all",
+          [
+            "==",
+            [
+              "get",
+              "class"
+            ],
+            "rail"
+          ],
+          [
+            "match",
+            [
+              "get",
+              "subclass"
+            ],
+            [
+              "subway",
+              "metro",
+              "light_rail",
+              "tram",
+              "monorail"
+            ],
+            true,
+            false
+          ]
+        ]
       ]
     ],
     "layout": {
@@ -5165,7 +7003,7 @@
       "icon-size": 0.8,
       "symbol-placement": "line",
       "symbol-spacing": 260,
-      "icon-rotation-alignment": "map"
+      "icon-rotation-alignment": "viewport"
     },
     "paint": {
       "icon-opacity": 0.85
@@ -6773,7 +8611,7 @@
       "text-max-width": 9,
       "icon-size": 1,
       "icon-anchor": "center",
-      "icon-allow-overlap": true,
+      "icon-allow-overlap": false,
       "text-allow-overlap": false,
       "text-optional": true,
       "visibility": "visible"
@@ -7083,7 +8921,7 @@
         ""
       ],
       "icon-size": 0.8,
-      "icon-allow-overlap": true
+      "icon-allow-overlap": false
     },
     "paint": {
       "icon-opacity": 0.9
@@ -7563,1237 +9401,28 @@
       "text-font": [
         "Arial Unicode MS Regular"
       ],
-      "text-size": 9,
+      "text-size": [
+        "interpolate",
+        [
+          "linear"
+        ],
+        [
+          "zoom"
+        ],
+        17,
+        10,
+        20,
+        12
+      ],
       "text-allow-overlap": false,
-      "text-padding": 2
+      "icon-allow-overlap": false,
+      "text-padding": 4,
+      "text-max-width": 4
     },
     "paint": {
-      "text-color": "#a9d3ea",
+      "text-color": "#d7f0ff",
       "text-halo-color": "#0a2c42",
-      "text-halo-width": 0.6
-    }
-  },
-  {
-    "id": "place_country_other",
-    "type": "symbol",
-    "metadata": {
-      "chilo:group": "labels-place"
-    },
-    "source": "osm-tiles",
-    "source-layer": "place",
-    "maxzoom": 8,
-    "filter": [
-      "all",
-      [
-        "==",
-        [
-          "geometry-type"
-        ],
-        "Point"
-      ],
-      [
-        "match",
-        [
-          "get",
-          "class"
-        ],
-        [
-          "country"
-        ],
-        true,
-        false
-      ]
-    ],
-    "layout": {
-      "text-field": [
-        "coalesce",
-        [
-          "get",
-          "name"
-        ],
-        [
-          "get",
-          "name:latin"
-        ],
-        [
-          "get",
-          "name:nonlatin"
-        ],
-        ""
-      ],
-      "text-font": [
-        "Arial Unicode MS Regular"
-      ],
-      "text-size": 10,
-      "text-anchor": "center",
-      "text-justify": "center",
-      "visibility": "visible",
-      "text-transform": "uppercase"
-    },
-    "paint": {
-      "text-color": "#FFFFFF",
-      "text-halo-color": "#444444",
-      "text-halo-width": 1
-    }
-  },
-  {
-    "id": "place_country_minor",
-    "type": "symbol",
-    "metadata": {
-      "chilo:group": "labels-place"
-    },
-    "source": "osm-tiles",
-    "source-layer": "place",
-    "maxzoom": 8,
-    "filter": [
-      "all",
-      [
-        "all",
-        [
-          "==",
-          [
-            "geometry-type"
-          ],
-          "Point"
-        ],
-        [
-          "match",
-          [
-            "get",
-            "class"
-          ],
-          [
-            "country"
-          ],
-          true,
-          false
-        ]
-      ],
-      [
-        ">=",
-        [
-          "get",
-          "rank"
-        ],
-        2
-      ],
-      [
-        "has",
-        "iso_a2"
-      ]
-    ],
-    "layout": {
-      "text-field": [
-        "coalesce",
-        [
-          "get",
-          "name"
-        ],
-        [
-          "get",
-          "name:latin"
-        ],
-        [
-          "get",
-          "name:nonlatin"
-        ],
-        ""
-      ],
-      "text-font": [
-        "Arial Unicode MS Regular"
-      ],
-      "text-size": 12,
-      "text-anchor": "center",
-      "text-justify": "center",
-      "visibility": "visible",
-      "text-transform": "uppercase",
-      "icon-image": [
-        "step",
-        [
-          "zoom"
-        ],
-        "circle-stroked-11",
-        14,
-        "circle-stroked-15"
-      ],
-      "icon-size": 0.8,
-      "text-offset": [
-        0.4,
-        0
-      ]
-    },
-    "paint": {
-      "text-color": "#FFFFFF",
-      "text-halo-color": "#444444",
-      "text-halo-width": 1
-    }
-  },
-  {
-    "id": "place_country_major",
-    "type": "symbol",
-    "metadata": {
-      "chilo:group": "labels-place"
-    },
-    "source": "osm-tiles",
-    "source-layer": "place",
-    "maxzoom": 6,
-    "filter": [
-      "all",
-      [
-        "all",
-        [
-          "==",
-          [
-            "geometry-type"
-          ],
-          "Point"
-        ],
-        [
-          "match",
-          [
-            "get",
-            "class"
-          ],
-          [
-            "country"
-          ],
-          true,
-          false
-        ]
-      ],
-      [
-        "<=",
-        [
-          "get",
-          "rank"
-        ],
-        1
-      ],
-      [
-        "has",
-        "iso_a2"
-      ]
-    ],
-    "layout": {
-      "text-field": [
-        "coalesce",
-        [
-          "get",
-          "name"
-        ],
-        [
-          "get",
-          "name:latin"
-        ],
-        [
-          "get",
-          "name:nonlatin"
-        ],
-        ""
-      ],
-      "text-font": [
-        "Arial Unicode MS Regular"
-      ],
-      "text-size": 14,
-      "text-anchor": "center",
-      "text-justify": "center",
-      "visibility": "visible",
-      "text-transform": "uppercase",
-      "icon-image": [
-        "step",
-        [
-          "zoom"
-        ],
-        "star-stroked-11",
-        14,
-        "star-stroked-15"
-      ],
-      "icon-size": 0.8,
-      "text-offset": [
-        0.4,
-        0
-      ]
-    },
-    "paint": {
-      "text-color": "#FFFFFF",
-      "text-halo-color": "#444444",
-      "text-halo-width": 1
-    }
-  },
-  {
-    "id": "place_state",
-    "type": "symbol",
-    "metadata": {
-      "chilo:group": "labels-place"
-    },
-    "source": "osm-tiles",
-    "source-layer": "place",
-    "maxzoom": 12,
-    "filter": [
-      "all",
-      [
-        "==",
-        [
-          "geometry-type"
-        ],
-        "Point"
-      ],
-      [
-        "match",
-        [
-          "get",
-          "class"
-        ],
-        [
-          "state",
-          "province"
-        ],
-        true,
-        false
-      ]
-    ],
-    "layout": {
-      "text-field": [
-        "coalesce",
-        [
-          "get",
-          "name"
-        ],
-        [
-          "get",
-          "name:latin"
-        ],
-        [
-          "get",
-          "name:nonlatin"
-        ],
-        ""
-      ],
-      "text-font": [
-        "Arial Unicode MS Regular"
-      ],
-      "text-size": 11,
-      "text-anchor": "center",
-      "text-justify": "center",
-      "visibility": "visible",
-      "text-transform": "uppercase",
-      "icon-image": [
-        "step",
-        [
-          "zoom"
-        ],
-        "circle-stroked-11",
-        14,
-        "circle-stroked-15"
-      ],
-      "icon-size": 0.8,
-      "text-offset": [
-        0.4,
-        0
-      ]
-    },
-    "paint": {
-      "text-color": "#FFFFFF",
-      "text-halo-color": "#444444",
-      "text-halo-width": 1
-    }
-  },
-  {
-    "id": "place_capital",
-    "type": "symbol",
-    "metadata": {
-      "chilo:group": "labels-place"
-    },
-    "source": "osm-tiles",
-    "source-layer": "place",
-    "maxzoom": 12,
-    "filter": [
-      "all",
-      [
-        "all",
-        [
-          "==",
-          [
-            "geometry-type"
-          ],
-          "Point"
-        ],
-        [
-          "match",
-          [
-            "get",
-            "class"
-          ],
-          [
-            "city"
-          ],
-          true,
-          false
-        ]
-      ],
-      [
-        "==",
-        [
-          "get",
-          "capital"
-        ],
-        2
-      ]
-    ],
-    "layout": {
-      "text-field": [
-        "coalesce",
-        [
-          "get",
-          "name"
-        ],
-        [
-          "get",
-          "name:latin"
-        ],
-        [
-          "get",
-          "name:nonlatin"
-        ],
-        ""
-      ],
-      "text-font": [
-        "Arial Unicode MS Regular"
-      ],
-      "text-size": 15,
-      "text-anchor": "center",
-      "text-justify": "center",
-      "visibility": "visible",
-      "icon-image": [
-        "step",
-        [
-          "zoom"
-        ],
-        "star-11",
-        14,
-        "star-15"
-      ],
-      "icon-size": 0.8,
-      "text-offset": [
-        0.4,
-        0
-      ]
-    },
-    "paint": {
-      "text-color": "#FFFFFF",
-      "text-halo-color": "#444444",
-      "text-halo-width": 1
-    }
-  },
-  {
-    "id": "place_city_large",
-    "type": "symbol",
-    "metadata": {
-      "chilo:group": "labels-place"
-    },
-    "source": "osm-tiles",
-    "source-layer": "place",
-    "maxzoom": 12,
-    "filter": [
-      "all",
-      [
-        "all",
-        [
-          "all",
-          [
-            "==",
-            [
-              "geometry-type"
-            ],
-            "Point"
-          ],
-          [
-            "match",
-            [
-              "get",
-              "class"
-            ],
-            [
-              "city"
-            ],
-            true,
-            false
-          ]
-        ],
-        [
-          "!=",
-          [
-            "get",
-            "capital"
-          ],
-          2
-        ]
-      ],
-      [
-        "<=",
-        [
-          "get",
-          "rank"
-        ],
-        3
-      ]
-    ],
-    "layout": {
-      "text-field": [
-        "coalesce",
-        [
-          "get",
-          "name"
-        ],
-        [
-          "get",
-          "name:latin"
-        ],
-        [
-          "get",
-          "name:nonlatin"
-        ],
-        ""
-      ],
-      "text-font": [
-        "Arial Unicode MS Regular"
-      ],
-      "text-size": 14,
-      "text-anchor": "center",
-      "text-justify": "center",
-      "visibility": "visible",
-      "icon-image": [
-        "step",
-        [
-          "zoom"
-        ],
-        "circle-11",
-        14,
-        "circle-15"
-      ],
-      "icon-size": 0.8,
-      "text-offset": [
-        0.4,
-        0
-      ]
-    },
-    "paint": {
-      "text-color": "#FFFFFF",
-      "text-halo-color": "#444444",
-      "text-halo-width": 1
-    }
-  },
-  {
-    "id": "place_city",
-    "type": "symbol",
-    "metadata": {
-      "chilo:group": "labels-place"
-    },
-    "source": "osm-tiles",
-    "source-layer": "place",
-    "maxzoom": 14,
-    "filter": [
-      "all",
-      [
-        "all",
-        [
-          "all",
-          [
-            "==",
-            [
-              "geometry-type"
-            ],
-            "Point"
-          ],
-          [
-            "match",
-            [
-              "get",
-              "class"
-            ],
-            [
-              "city"
-            ],
-            true,
-            false
-          ]
-        ],
-        [
-          "!=",
-          [
-            "get",
-            "capital"
-          ],
-          2
-        ]
-      ],
-      [
-        ">",
-        [
-          "get",
-          "rank"
-        ],
-        3
-      ]
-    ],
-    "layout": {
-      "text-field": [
-        "coalesce",
-        [
-          "get",
-          "name"
-        ],
-        [
-          "get",
-          "name:latin"
-        ],
-        [
-          "get",
-          "name:nonlatin"
-        ],
-        ""
-      ],
-      "text-font": [
-        "Arial Unicode MS Regular"
-      ],
-      "text-size": 12,
-      "text-anchor": "center",
-      "text-justify": "center",
-      "visibility": "visible",
-      "icon-image": [
-        "step",
-        [
-          "zoom"
-        ],
-        "circle-11",
-        14,
-        "circle-15"
-      ],
-      "icon-size": 0.8,
-      "text-offset": [
-        0.4,
-        0
-      ]
-    },
-    "paint": {
-      "text-color": "#FFFFFF",
-      "text-halo-color": "#444444",
-      "text-halo-width": 1
-    }
-  },
-  {
-    "id": "place_town",
-    "type": "symbol",
-    "metadata": {
-      "chilo:group": "labels-place"
-    },
-    "source": "osm-tiles",
-    "source-layer": "place",
-    "maxzoom": 15,
-    "filter": [
-      "all",
-      [
-        "==",
-        [
-          "geometry-type"
-        ],
-        "Point"
-      ],
-      [
-        "match",
-        [
-          "get",
-          "class"
-        ],
-        [
-          "town"
-        ],
-        true,
-        false
-      ]
-    ],
-    "layout": {
-      "text-field": [
-        "coalesce",
-        [
-          "get",
-          "name"
-        ],
-        [
-          "get",
-          "name:latin"
-        ],
-        [
-          "get",
-          "name:nonlatin"
-        ],
-        ""
-      ],
-      "text-font": [
-        "Arial Unicode MS Regular"
-      ],
-      "text-size": 12,
-      "text-anchor": "center",
-      "text-justify": "center",
-      "visibility": "visible",
-      "icon-image": [
-        "step",
-        [
-          "zoom"
-        ],
-        "dot-11",
-        14,
-        "circle-15"
-      ],
-      "icon-size": 0.8,
-      "text-offset": [
-        0.4,
-        0
-      ]
-    },
-    "paint": {
-      "text-color": "#FFFFFF",
-      "text-halo-color": "#444444",
-      "text-halo-width": 1
-    }
-  },
-  {
-    "id": "place_village",
-    "type": "symbol",
-    "metadata": {
-      "chilo:group": "labels-place"
-    },
-    "source": "osm-tiles",
-    "source-layer": "place",
-    "maxzoom": 15,
-    "filter": [
-      "all",
-      [
-        "==",
-        [
-          "geometry-type"
-        ],
-        "Point"
-      ],
-      [
-        "match",
-        [
-          "get",
-          "class"
-        ],
-        [
-          "village"
-        ],
-        true,
-        false
-      ]
-    ],
-    "layout": {
-      "text-field": [
-        "coalesce",
-        [
-          "get",
-          "name"
-        ],
-        [
-          "get",
-          "name:latin"
-        ],
-        [
-          "get",
-          "name:nonlatin"
-        ],
-        ""
-      ],
-      "text-font": [
-        "Arial Unicode MS Regular"
-      ],
-      "text-size": 11,
-      "text-anchor": "center",
-      "text-justify": "center",
-      "visibility": "visible",
-      "icon-image": [
-        "step",
-        [
-          "zoom"
-        ],
-        "dot-10",
-        14,
-        "square-15"
-      ],
-      "icon-size": 0.8,
-      "text-offset": [
-        0.4,
-        0
-      ]
-    },
-    "paint": {
-      "text-color": "#FFFFFF",
-      "text-halo-color": "#444444",
-      "text-halo-width": 1
-    }
-  },
-  {
-    "id": "place_suburb",
-    "type": "symbol",
-    "metadata": {
-      "chilo:group": "labels-place"
-    },
-    "source": "osm-tiles",
-    "source-layer": "place",
-    "maxzoom": 15,
-    "filter": [
-      "all",
-      [
-        "==",
-        [
-          "geometry-type"
-        ],
-        "Point"
-      ],
-      [
-        "match",
-        [
-          "get",
-          "class"
-        ],
-        [
-          "suburb",
-          "borough",
-          "quarter"
-        ],
-        true,
-        false
-      ]
-    ],
-    "layout": {
-      "text-field": [
-        "coalesce",
-        [
-          "get",
-          "name"
-        ],
-        [
-          "get",
-          "name:latin"
-        ],
-        [
-          "get",
-          "name:nonlatin"
-        ],
-        ""
-      ],
-      "text-font": [
-        "Arial Unicode MS Regular"
-      ],
-      "text-size": 11,
-      "text-anchor": "center",
-      "text-justify": "center",
-      "visibility": "visible",
-      "text-transform": "uppercase",
-      "icon-image": [
-        "step",
-        [
-          "zoom"
-        ],
-        "square-11",
-        14,
-        "square-15"
-      ],
-      "icon-size": 0.8,
-      "text-offset": [
-        0.4,
-        0
-      ]
-    },
-    "paint": {
-      "text-color": "#FFFFFF",
-      "text-halo-color": "#444444",
-      "text-halo-width": 1
-    }
-  },
-  {
-    "id": "place_neighbourhood",
-    "type": "symbol",
-    "metadata": {
-      "chilo:group": "labels-place"
-    },
-    "source": "osm-tiles",
-    "source-layer": "place",
-    "maxzoom": 16,
-    "filter": [
-      "all",
-      [
-        "==",
-        [
-          "geometry-type"
-        ],
-        "Point"
-      ],
-      [
-        "match",
-        [
-          "get",
-          "class"
-        ],
-        [
-          "neighbourhood"
-        ],
-        true,
-        false
-      ]
-    ],
-    "layout": {
-      "text-field": [
-        "coalesce",
-        [
-          "get",
-          "name"
-        ],
-        [
-          "get",
-          "name:latin"
-        ],
-        [
-          "get",
-          "name:nonlatin"
-        ],
-        ""
-      ],
-      "text-font": [
-        "Arial Unicode MS Regular"
-      ],
-      "text-size": 10,
-      "text-anchor": "center",
-      "text-justify": "center",
-      "visibility": "visible",
-      "icon-image": [
-        "step",
-        [
-          "zoom"
-        ],
-        "dot-9",
-        14,
-        "dot-11"
-      ],
-      "icon-size": 0.8,
-      "text-offset": [
-        0.4,
-        0
-      ]
-    },
-    "paint": {
-      "text-color": "#FFFFFF",
-      "text-halo-color": "#444444",
-      "text-halo-width": 1
-    }
-  },
-  {
-    "id": "place_hamlet",
-    "type": "symbol",
-    "metadata": {
-      "chilo:group": "labels-place"
-    },
-    "source": "osm-tiles",
-    "source-layer": "place",
-    "maxzoom": 16,
-    "filter": [
-      "all",
-      [
-        "==",
-        [
-          "geometry-type"
-        ],
-        "Point"
-      ],
-      [
-        "match",
-        [
-          "get",
-          "class"
-        ],
-        [
-          "hamlet"
-        ],
-        true,
-        false
-      ]
-    ],
-    "layout": {
-      "text-field": [
-        "coalesce",
-        [
-          "get",
-          "name"
-        ],
-        [
-          "get",
-          "name:latin"
-        ],
-        [
-          "get",
-          "name:nonlatin"
-        ],
-        ""
-      ],
-      "text-font": [
-        "Arial Unicode MS Regular"
-      ],
-      "text-size": 10,
-      "text-anchor": "center",
-      "text-justify": "center",
-      "visibility": "visible",
-      "icon-image": [
-        "step",
-        [
-          "zoom"
-        ],
-        "marker-11",
-        14,
-        "marker-15"
-      ],
-      "icon-size": 0.8,
-      "text-offset": [
-        0.4,
-        0
-      ]
-    },
-    "paint": {
-      "text-color": "#FFFFFF",
-      "text-halo-color": "#444444",
-      "text-halo-width": 1
-    }
-  },
-  {
-    "id": "place_isolated_dwelling",
-    "type": "symbol",
-    "metadata": {
-      "chilo:group": "labels-place"
-    },
-    "source": "osm-tiles",
-    "source-layer": "place",
-    "maxzoom": 16,
-    "filter": [
-      "all",
-      [
-        "==",
-        [
-          "geometry-type"
-        ],
-        "Point"
-      ],
-      [
-        "match",
-        [
-          "get",
-          "class"
-        ],
-        [
-          "isolated_dwelling"
-        ],
-        true,
-        false
-      ]
-    ],
-    "layout": {
-      "text-field": [
-        "coalesce",
-        [
-          "get",
-          "name"
-        ],
-        [
-          "get",
-          "name:latin"
-        ],
-        [
-          "get",
-          "name:nonlatin"
-        ],
-        ""
-      ],
-      "text-font": [
-        "Arial Unicode MS Regular"
-      ],
-      "text-size": 9,
-      "text-anchor": "center",
-      "text-justify": "center",
-      "visibility": "visible",
-      "icon-image": [
-        "step",
-        [
-          "zoom"
-        ],
-        "square-stroked-11",
-        14,
-        "square-stroked-15"
-      ],
-      "icon-size": 0.8,
-      "text-offset": [
-        0.4,
-        0
-      ]
-    },
-    "paint": {
-      "text-color": "#FFFFFF",
-      "text-halo-color": "#444444",
-      "text-halo-width": 1
-    }
-  },
-  {
-    "id": "place_island",
-    "type": "symbol",
-    "metadata": {
-      "chilo:group": "labels-place"
-    },
-    "source": "osm-tiles",
-    "source-layer": "place",
-    "maxzoom": 15,
-    "filter": [
-      "all",
-      [
-        "==",
-        [
-          "geometry-type"
-        ],
-        "Point"
-      ],
-      [
-        "match",
-        [
-          "get",
-          "class"
-        ],
-        [
-          "island",
-          "islet"
-        ],
-        true,
-        false
-      ]
-    ],
-    "layout": {
-      "text-field": [
-        "coalesce",
-        [
-          "get",
-          "name"
-        ],
-        [
-          "get",
-          "name:latin"
-        ],
-        [
-          "get",
-          "name:nonlatin"
-        ],
-        ""
-      ],
-      "text-font": [
-        "Arial Unicode MS Regular"
-      ],
-      "text-size": 10,
-      "text-anchor": "center",
-      "text-justify": "center",
-      "visibility": "visible",
-      "text-transform": "uppercase",
-      "icon-image": [
-        "step",
-        [
-          "zoom"
-        ],
-        "triangle-11",
-        14,
-        "triangle-15"
-      ],
-      "icon-size": 0.8,
-      "text-offset": [
-        0.4,
-        0
-      ]
-    },
-    "paint": {
-      "text-color": "#FFFFFF",
-      "text-halo-color": "#444444",
-      "text-halo-width": 1
-    }
-  },
-  {
-    "id": "place_other",
-    "type": "symbol",
-    "metadata": {
-      "chilo:group": "labels-place"
-    },
-    "source": "osm-tiles",
-    "source-layer": "place",
-    "maxzoom": 14,
-    "filter": [
-      "all",
-      [
-        "==",
-        [
-          "geometry-type"
-        ],
-        "Point"
-      ],
-      [
-        "match",
-        [
-          "get",
-          "class"
-        ],
-        [
-          "continent",
-          "aboriginal_lands"
-        ],
-        true,
-        false
-      ]
-    ],
-    "layout": {
-      "text-field": [
-        "coalesce",
-        [
-          "get",
-          "name"
-        ],
-        [
-          "get",
-          "name:latin"
-        ],
-        [
-          "get",
-          "name:nonlatin"
-        ],
-        ""
-      ],
-      "text-font": [
-        "Arial Unicode MS Regular"
-      ],
-      "text-size": 10,
-      "text-anchor": "center",
-      "text-justify": "center",
-      "visibility": "visible",
-      "text-transform": "uppercase",
-      "icon-image": [
-        "step",
-        [
-          "zoom"
-        ],
-        "triangle-stroked-11",
-        14,
-        "triangle-stroked-15"
-      ],
-      "icon-size": 0.8,
-      "text-offset": [
-        0.4,
-        0
-      ]
-    },
-    "paint": {
-      "text-color": "#FFFFFF",
-      "text-halo-color": "#444444",
-      "text-halo-width": 1
+      "text-halo-width": 1.3
     }
   }
 ]
