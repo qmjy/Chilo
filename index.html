@@ -1,643 +1,957 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>青罗地图 · Chilo | 轻量级地图服务器</title>
-    <!-- 使用简洁的字体与样式 -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
-    <style>
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="青罗地图（Chilo）是一款轻量级、可私有化部署的开源地图服务器，支持 osm.pbf / shapefile / gpkg 自动切片、mbtiles / tpk / vtpk 多格式瓦片服务、MapLibre GL 与 OpenLayers 双引擎渲染、行政区划、逆地理编码、POI 搜索与路径规划。">
+  <meta name="keywords" content="青罗地图, Chilo, 地图服务器, 离线地图, mbtiles, osm.pbf, Planetiler, OpenMapTiles, MapLibre GL, OpenLayers, 私有化部署">
+  <title>青罗地图 Chilo · 轻量级开源地图服务器</title>
+  <link rel="icon" type="image/png" href="assets/logo_320x320.png">
+  <style>
+    :root {
+      --ink: #0b2230;
+      --ink-soft: #345264;
+      --muted: #5f7685;
+      --jade: #167d65;
+      --jade-dark: #0e5c4a;
+      --jade-light: #e8f5f0;
+      --river: #0ea5c6;
+      --river-light: #e4f6fb;
+      --sun: #f4a72c;
+      --line: #dce7ec;
+      --bg: #f7fbfc;
+      --card: #ffffff;
+      --shadow-sm: 0 2px 10px rgba(11, 34, 48, .05);
+      --shadow: 0 14px 40px rgba(11, 34, 48, .09);
+      --radius: 16px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    }
 
-        body {
-            font-family: "Inter", -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            background-color: #f8fafc;
-            color: #1e293b;
-            line-height: 1.6;
-        }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+    body {
+      font-family: var(--sans);
+      color: var(--ink);
+      background: var(--bg);
+      line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: inherit; text-decoration: none; }
+    img { max-width: 100%; display: block; }
+    button { font: inherit; cursor: pointer; }
+    .container { width: min(1200px, calc(100% - 48px)); margin: 0 auto; }
+    .section { padding: 88px 0; }
+    .section-head { max-width: 720px; margin-bottom: 40px; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px;
+      font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase;
+      color: var(--jade); background: var(--jade-light);
+      padding: 5px 12px; border-radius: 999px; margin-bottom: 14px;
+    }
+    .eyebrow::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--jade); }
+    .section-head h2 { font-size: clamp(26px, 3.4vw, 38px); line-height: 1.28; letter-spacing: -.02em; }
+    .section-head p { margin-top: 12px; color: var(--muted); font-size: 16px; }
+    .center { text-align: center; margin-left: auto; margin-right: auto; }
 
-        .container {
-            max-width: 1280px;
-            margin: 0 auto;
-            padding: 0 24px;
-        }
+    /* ---------- Navbar ---------- */
+    .nav {
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(255, 255, 255, .88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(220, 231, 236, .85);
+    }
+    .nav-inner { display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 72px; }
+    .brand { display: flex; align-items: center; gap: 11px; flex-shrink: 0; }
+    .brand img { width: 44px; height: 44px; border-radius: 12px; box-shadow: 0 3px 10px rgba(14, 93, 74, .16); }
+    .brand-text { display: flex; flex-direction: column; line-height: 1.12; }
+    .brand-name { font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
+    .brand-name em { font-style: normal; color: var(--jade); }
+    .brand-sub { font-size: 11px; color: var(--muted); letter-spacing: .04em; margin-top: 3px; }
+    .nav-links { display: flex; align-items: center; gap: 26px; }
+    .nav-links > a.nav-item { font-size: 14px; font-weight: 500; color: var(--ink-soft); transition: color .2s; }
+    .nav-links > a.nav-item:hover, .nav-links > a.nav-item.active { color: var(--jade); }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 20px; border-radius: 10px; font-size: 14px; font-weight: 600;
+      transition: transform .18s, box-shadow .18s, background .18s;
+      white-space: nowrap;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: var(--jade); color: #fff; box-shadow: 0 6px 18px rgba(22, 125, 101, .24); }
+    .btn-primary:hover { background: var(--jade-dark); box-shadow: 0 9px 22px rgba(22, 125, 101, .3); }
+    .btn-outline { border: 1px solid var(--line); background: #fff; color: var(--ink); }
+    .btn-outline:hover { border-color: var(--jade); color: var(--jade); }
+    .btn-ghost { color: var(--ink-soft); padding: 10px 12px; }
+    .btn-ghost:hover { color: var(--jade); }
+    .nav-toggle { display: none; border: 1px solid var(--line); border-radius: 10px; background: #fff; width: 42px; height: 42px; align-items: center; justify-content: center; }
 
-        /* 头部导航 */
-        .navbar {
-            padding: 20px 0;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 16px;
-            border-bottom: 1px solid #e9edf2;
-        }
+    /* ---------- Hero ---------- */
+    .hero {
+      position: relative; overflow: hidden;
+      background:
+        radial-gradient(900px 520px at 82% 10%, rgba(14, 165, 198, .16), transparent 62%),
+        radial-gradient(700px 480px at 8% 88%, rgba(22, 125, 101, .12), transparent 62%),
+        linear-gradient(180deg, #ffffff 0%, #f2faf9 100%);
+      border-bottom: 1px solid var(--line);
+      padding: 74px 0 84px;
+    }
+    .hero::before {
+      content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .5;
+      background-image: radial-gradient(circle, #b7d4d6 1px, transparent 1px);
+      background-size: 26px 26px;
+      mask-image: linear-gradient(180deg, transparent 0%, #000 40%, transparent 100%);
+      -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 40%, transparent 100%);
+    }
+    .hero-grid { position: relative; display: grid; grid-template-columns: 1.12fr .88fr; gap: 56px; align-items: center; }
+    .version-pill {
+      display: inline-flex; align-items: center; gap: 9px;
+      background: #fff; border: 1px solid var(--line); border-radius: 999px;
+      padding: 6px 14px 6px 8px; font-size: 13px; color: var(--ink-soft);
+      box-shadow: var(--shadow-sm); margin-bottom: 22px;
+    }
+    .version-pill .dot { width: 22px; height: 22px; border-radius: 50%; background: var(--jade-light); color: var(--jade); display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+    .version-pill code { font-family: var(--mono); font-size: 12px; color: var(--jade); font-weight: 700; }
+    .hero h1 { font-size: clamp(34px, 4.8vw, 56px); line-height: 1.2; letter-spacing: -.03em; font-weight: 800; }
+    .hero h1 em { font-style: normal; background: linear-gradient(100deg, var(--jade), var(--river)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .hero h1 .quote-caption { display: block; font-size: 14px; font-weight: 500; letter-spacing: .04em; color: var(--muted); margin-top: 10px; }
+    .hero-lead { margin-top: 20px; font-size: 17px; color: var(--ink-soft); max-width: 590px; }
+    .hero-lead strong { color: var(--ink); }
+    .hero-lead code, .feature code, .step code, .flow-step code, .config-note code, .tree-note code {
+      font-family: var(--mono); font-size: .88em; background: rgba(22, 125, 101, .08);
+      color: var(--jade-dark); padding: 1px 5px; border-radius: 4px;
+    }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+    .hero-actions .btn { padding: 13px 24px; font-size: 15px; }
+    .hero-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 42px; padding-top: 26px; border-top: 1px solid var(--line); }
+    .fact-num { font-size: 20px; font-weight: 800; letter-spacing: -.02em; color: var(--ink); }
+    .fact-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
 
-        .logo-area {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
+    /* Hero visual card */
+    .hero-card {
+      position: relative; background: #0c2736; color: #eaf6f7;
+      border-radius: 22px; padding: 26px; box-shadow: 0 28px 60px rgba(11, 34, 48, .24);
+      border: 1px solid rgba(255, 255, 255, .08); overflow: hidden;
+    }
+    .hero-card::before {
+      content: ""; position: absolute; right: -70px; top: -70px; width: 260px; height: 260px;
+      background: radial-gradient(circle, rgba(14, 165, 198, .35), transparent 68%);
+    }
+    .hero-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; position: relative; }
+    .hero-card-title { display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 15px; }
+    .hero-card-title img { width: 40px; height: 40px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); }
+    .live-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: #a7f3d0; background: rgba(22, 125, 101, .28); border: 1px solid rgba(167, 243, 208, .25); border-radius: 999px; padding: 4px 10px; }
+    .live-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #6ee7b7; box-shadow: 0 0 0 3px rgba(110, 231, 183, .2); }
+    .map-canvas {
+      position: relative; margin: 20px 0 18px; height: 200px; border-radius: 14px;
+      background: linear-gradient(145deg, #0b3147, #0e4354 58%, #0a2a3c);
+      border: 1px solid rgba(255, 255, 255, .09); overflow: hidden;
+    }
+    .map-canvas svg { width: 100%; height: 100%; display: block; }
+    .map-pin { position: absolute; top: 18px; left: 18px; background: rgba(7, 28, 40, .78); border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 6px 11px; font-size: 11px; font-family: var(--mono); color: #cbe7ee; }
+    .map-pill { position: absolute; bottom: 16px; right: 16px; font-size: 11px; color: #d9f3f7; background: rgba(14, 165, 198, .2); border: 1px solid rgba(125, 211, 252, .35); padding: 5px 10px; border-radius: 999px; }
+    .pipeline {
+      display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; gap: 6px;
+      background: rgba(255, 255, 255, .05); border: 1px solid rgba(255,255,255,.09);
+      border-radius: 12px; padding: 12px 10px; font-size: 11px; text-align: center;
+    }
+    .pipeline b { display: block; font-family: var(--mono); font-size: 12px; color: #7fe3dc; }
+    .pipeline span { color: #9ec2ce; }
+    .pipeline .arrow { color: var(--sun); font-size: 15px; }
+    .hero-terminal {
+      margin-top: 14px; background: #071c28; border: 1px solid rgba(255,255,255,.08);
+      border-radius: 12px; padding: 13px 15px; font-family: var(--mono); font-size: 12px; line-height: 1.8;
+      color: #b6d6de; overflow-x: auto;
+    }
+    .hero-terminal .prompt { color: #6ee7b7; }
+    .hero-terminal .flag { color: #7dd3fc; }
+    .hero-terminal .dim { color: #6f94a3; }
 
-        .logo-icon {
-            width: 42px;
-            height: 42px;
-            background: #2d6a4f;
-            border-radius: 10px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-weight: 700;
-            font-size: 18px;
-            letter-spacing: 0.5px;
-            box-shadow: 0 4px 6px -2px rgba(45, 106, 79, 0.2);
-        }
+    /* ---------- Release highlights ---------- */
+    .highlights { background: #fff; border-bottom: 1px solid var(--line); padding: 36px 0; }
+    .highlight-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+    .highlight { display: flex; gap: 13px; align-items: flex-start; }
+    .highlight-icon {
+      width: 40px; height: 40px; flex: 0 0 40px; border-radius: 11px;
+      display: grid; place-items: center; background: var(--jade-light); color: var(--jade);
+    }
+    .highlight-icon.blue { background: var(--river-light); color: #087fa0; }
+    .highlight-icon.gold { background: #fdf3e2; color: #c47d10; }
+    .highlight h3 { font-size: 15px; font-weight: 700; }
+    .highlight p { font-size: 13px; color: var(--muted); line-height: 1.55; margin-top: 3px; }
 
-        .logo-text {
-            font-size: 24px;
-            font-weight: 700;
-            letter-spacing: -0.3px;
-            color: #0b2b1f;
-        }
+    /* ---------- Feature cards ---------- */
+    .features-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+    .feature {
+      background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 24px 22px; box-shadow: var(--shadow-sm);
+      transition: transform .2s, box-shadow .2s, border-color .2s;
+    }
+    .feature:hover { transform: translateY(-4px); box-shadow: var(--shadow); border-color: #b7d8d0; }
+    .feature-icon {
+      width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+      background: linear-gradient(135deg, var(--jade-light), var(--river-light)); color: var(--jade);
+      margin-bottom: 16px;
+    }
+    .feature h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+    .feature p { font-size: 13.5px; color: var(--muted); }
+    .feature .tag {
+      display: inline-block; margin-top: 14px; font-size: 11px; font-weight: 600;
+      color: var(--jade); background: var(--jade-light); padding: 3px 9px; border-radius: 999px;
+    }
+    .feature .tag.wip { color: #b76e09; background: #fdf3e2; }
 
-        .logo-text span {
-            color: #2d6a4f;
-            font-weight: 300;
-        }
+    /* ---------- Pipeline detail ---------- */
+    .pipeline-section { background: linear-gradient(180deg, #0c2736, #0e3545); color: #e9f5f7; }
+    .pipeline-section .section-head h2 { color: #fff; }
+    .pipeline-section .section-head p { color: #a6c7d1; }
+    .pipeline-section .eyebrow { background: rgba(110, 231, 183, .12); color: #8ee9c8; }
+    .pipeline-section .eyebrow::before { background: #6ee7b7; }
+    .flow { display: grid; grid-template-columns: 1fr 36px 1.25fr 36px 1fr; gap: 10px; align-items: stretch; }
+    .flow-step {
+      background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+      border-radius: 16px; padding: 22px;
+    }
+    .flow-step.active { background: rgba(14, 165, 198, .13); border-color: rgba(125, 211, 252, .35); }
+    .flow-step.active code, .config-note code { background: rgba(167,243,208,.12); color: #a7f3d0; }
+    .flow-num { font-family: var(--mono); font-size: 11px; color: #7fe3dc; letter-spacing: .1em; }
+    .flow-step h3 { font-size: 17px; margin-top: 8px; }
+    .flow-step p { font-size: 13px; color: #b3d1da; margin-top: 8px; }
+    .flow-step code { font-family: var(--mono); font-size: 12px; color: #a7f3d0; }
+    .flow-arrow { display: grid; place-items: center; color: #f4a72c; font-size: 24px; }
+    .api-strip {
+      margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      padding: 16px 20px; border-radius: 14px; background: rgba(0,0,0,.2); border: 1px solid rgba(255,255,255,.1);
+      font-size: 13px; color: #c7e0e7;
+    }
+    .api-strip b { color: #fff; }
+    .api-chip { font-family: var(--mono); font-size: 12px; color: #a7f3d0; background: rgba(22,125,101,.24); border: 1px solid rgba(167,243,208,.22); border-radius: 7px; padding: 4px 9px; }
+    .config-note { margin-top: 16px; font-size: 13px; color: #9fc0cb; }
+    .config-note code { font-family: var(--mono); color: #fcd9a0; }
 
-        .nav-links {
-            display: flex;
-            align-items: center;
-            gap: 28px;
-            font-weight: 500;
-        }
+    /* ---------- Matrix ---------- */
+    .tabs { display: inline-flex; gap: 6px; background: #eaf2f3; border-radius: 12px; padding: 5px; margin-bottom: 24px; }
+    .tab {
+      border: 0; background: transparent; padding: 9px 18px; border-radius: 9px;
+      font-size: 14px; font-weight: 600; color: var(--ink-soft); transition: background .18s, color .18s;
+    }
+    .tab.active { background: #fff; color: var(--jade); box-shadow: var(--shadow-sm); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .table-wrap { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow-x: auto; box-shadow: var(--shadow-sm); }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 760px; }
+    th, td { padding: 14px 16px; text-align: center; border-bottom: 1px solid var(--line); }
+    th:first-child, td:first-child { text-align: left; font-weight: 600; }
+    thead th { background: #f1f8f7; color: var(--ink); font-size: 13px; font-weight: 700; white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: #f9fcfc; }
+    .yes { color: var(--jade); font-weight: 800; font-size: 16px; }
+    .wip { color: #c47d10; font-weight: 700; }
+    .no { color: #b6c6cd; }
+    .format-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+    .format-pill {
+      display: inline-flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12.5px;
+      background: #fff; border: 1px solid var(--line); border-radius: 9px; padding: 7px 12px; color: var(--ink-soft);
+    }
+    .format-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--river); }
 
-        .nav-links a {
-            color: #334155;
-            text-decoration: none;
-            font-size: 0.95rem;
-            transition: color 0.15s;
-        }
+    /* ---------- Install ---------- */
+    .install-layout { display: grid; grid-template-columns: 1.05fr .95fr; gap: 28px; align-items: start; }
+    .code-card {
+      background: #0b2230; color: #dceef2; border-radius: var(--radius);
+      box-shadow: var(--shadow); overflow: hidden;
+    }
+    .code-card-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; background: rgba(255,255,255,.05); border-bottom: 1px solid rgba(255,255,255,.08); gap: 10px; }
+    .code-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+    .code-tab {
+      border: 0; background: transparent; color: #8fb0bd; font-size: 12.5px; font-weight: 600;
+      padding: 6px 12px; border-radius: 7px;
+    }
+    .code-tab.active { background: rgba(14, 165, 198, .22); color: #8be9f8; }
+    .copy-btn { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.12); color: #c7e0e7; font-size: 12px; padding: 5px 11px; border-radius: 7px; flex-shrink: 0; }
+    .copy-btn:hover { background: rgba(255,255,255,.16); }
+    .code-body { padding: 20px 22px; font-family: var(--mono); font-size: 13px; line-height: 1.85; overflow-x: auto; min-height: 210px; }
+    .code-body pre { font: inherit; white-space: pre; }
+    .code-panel { display: none; }
+    .code-panel.active { display: block; }
+    .code-body .c { color: #6f94a3; }
+    .code-body .k { color: #7dd3fc; }
+    .code-body .g { color: #6ee7b7; }
+    .code-body .y { color: #fcd9a0; }
+    .install-steps { display: flex; flex-direction: column; gap: 14px; }
+    .step { display: flex; gap: 14px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px; box-shadow: var(--shadow-sm); }
+    .step-n { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px; background: var(--jade); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 14px; }
+    .step h3 { font-size: 15px; }
+    .step p { font-size: 13.5px; color: var(--muted); margin-top: 4px; }
+    .url-banner {
+      margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+      background: var(--jade-light); border: 1px solid #c6e5db; color: var(--jade-dark);
+      border-radius: 12px; padding: 14px 18px; font-size: 14px;
+    }
+    .url-banner strong { font-family: var(--mono); }
 
-        .nav-links a:hover {
-            color: #2d6a4f;
-        }
+    /* ---------- Directory tree ---------- */
+    .tree-card {
+      background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 26px 28px; box-shadow: var(--shadow-sm); margin-top: 34px;
+    }
+    .tree-card h3 { font-size: 16px; margin-bottom: 12px; }
+    .tree-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: start; }
+    .tree { font-family: var(--mono); font-size: 12.5px; line-height: 1.9; color: var(--ink-soft); background: #f6fafb; border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; overflow-x: auto; white-space: pre; }
+    .tree .dir { color: var(--jade-dark); font-weight: 700; }
+    .tree .cm { color: #859aa5; }
+    .tree-note { font-size: 13px; color: var(--muted); }
+    .tree-note ul { margin: 10px 0 0 18px; }
+    .tree-note li { margin-bottom: 6px; }
 
-        .btn-ghost {
-            background: transparent;
-            border: 1.5px solid #d0d8e0;
-            padding: 6px 18px;
-            border-radius: 30px;
-            font-weight: 500;
-            color: #1e293b;
-            transition: all 0.15s;
-            text-decoration: none;
-            font-size: 0.9rem;
-        }
+    /* ---------- Resources ---------- */
+    .resources-grid { display: grid; grid-template-columns: 1.2fr .8fr; gap: 24px; }
+    .res-card { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 26px; box-shadow: var(--shadow-sm); }
+    .res-card h3 { font-size: 17px; margin-bottom: 6px; }
+    .res-card > p { font-size: 13.5px; color: var(--muted); margin-bottom: 18px; }
+    .download-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .download {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      border: 1px solid var(--line); border-radius: 11px; padding: 12px 14px;
+      font-size: 14px; font-weight: 600; transition: border-color .18s, background .18s;
+    }
+    .download:hover { border-color: var(--jade); background: var(--jade-light); }
+    .download small { display: block; font-size: 11.5px; font-weight: 400; color: var(--muted); font-family: var(--mono); }
+    .download .ext { color: var(--jade); font-size: 18px; }
+    .link-list { display: flex; flex-direction: column; gap: 10px; }
+    .link-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 14px; border: 1px solid var(--line); border-radius: 11px; font-size: 14px;
+    }
+    .link-row:hover { border-color: var(--river); background: var(--river-light); }
+    .link-row span { color: var(--muted); font-size: 12px; }
 
-        .btn-ghost:hover {
-            border-color: #2d6a4f;
-            background: #f0f5f2;
-            color: #1e3a2b;
-        }
+    /* ---------- Community CTA ---------- */
+    .cta {
+      background: linear-gradient(120deg, #0f6c59, #0c8a8e 60%, #0e7896);
+      color: #fff; border-radius: 22px; padding: 42px 46px;
+      display: flex; align-items: center; justify-content: space-between; gap: 28px;
+      box-shadow: 0 18px 44px rgba(14, 93, 74, .2);
+    }
+    .cta h2 { font-size: clamp(22px, 2.8vw, 30px); line-height: 1.3; }
+    .cta p { margin-top: 8px; color: #d5f3ee; font-size: 14.5px; }
+    .cta-actions { display: flex; flex-wrap: wrap; gap: 10px; flex-shrink: 0; }
+    .cta .btn-primary { background: #fff; color: var(--jade-dark); box-shadow: none; }
+    .cta .btn-primary:hover { background: #e9faf5; }
+    .cta .btn-outline { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.35); }
+    .cta .btn-outline:hover { background: rgba(255,255,255,.2); color: #fff; }
 
-        .btn-primary {
-            background: #2d6a4f;
-            color: white;
-            border: none;
-            padding: 8px 24px;
-            border-radius: 30px;
-            font-weight: 600;
-            text-decoration: none;
-            transition: background 0.15s;
-            box-shadow: 0 2px 6px rgba(45, 106, 79, 0.25);
-            font-size: 0.95rem;
-        }
+    /* ---------- Footer ---------- */
+    .footer { background: #0b2230; color: #b6cfd8; padding: 44px 0 30px; }
+    .footer-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 32px; flex-wrap: wrap; padding-bottom: 28px; border-bottom: 1px solid rgba(255,255,255,.1); }
+    .footer-brand { display: flex; gap: 14px; align-items: center; }
+    .footer-brand img { width: 52px; height: 52px; border-radius: 13px; }
+    .footer-brand b { display: block; color: #fff; font-size: 18px; }
+    .footer-brand span { font-size: 12.5px; color: #8eb0bd; }
+    .footer-poem { margin-top: 10px; font-size: 12.5px; color: #8eb0bd; font-style: italic; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 28px; font-size: 13.5px; }
+    .footer-links h4 { color: #fff; font-size: 13px; margin-bottom: 10px; }
+    .footer-links a { display: block; color: #9bbcc8; margin-bottom: 6px; }
+    .footer-links a:hover { color: #7fe3dc; }
+    .footer-bottom { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; padding-top: 20px; font-size: 12.5px; color: #7d9eab; }
 
-        .btn-primary:hover {
-            background: #1f4f3a;
-        }
+    /* ---------- Reveal (progressive enhancement: visible without JS) ---------- */
+    .js-reveal .reveal { opacity: 0; transform: translateY(16px); transition: opacity .55s ease, transform .55s ease; }
+    .js-reveal .reveal.in { opacity: 1; transform: none; }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .js-reveal .reveal { opacity: 1; transform: none; transition: none; }
+      .btn, .feature { transition: none; }
+    }
 
-        /* hero */
-        .hero {
-            padding: 56px 0 48px;
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 40px;
-        }
-
-        .hero-content {
-            flex: 1 1 500px;
-        }
-
-        .hero-badge {
-            display: inline-block;
-            background: #e6f0ec;
-            color: #1e4a36;
-            border-radius: 30px;
-            padding: 4px 16px;
-            font-size: 0.8rem;
-            font-weight: 600;
-            letter-spacing: 0.3px;
-            margin-bottom: 18px;
-        }
-
-        .hero h1 {
-            font-size: 3.2rem;
-            font-weight: 700;
-            line-height: 1.15;
-            letter-spacing: -0.02em;
-            color: #0b2b1f;
-            margin-bottom: 18px;
-        }
-
-        .hero h1 i {
-            font-style: normal;
-            color: #2d6a4f;
-            border-bottom: 4px solid #b7d9c9;
-        }
-
-        .hero p {
-            font-size: 1.2rem;
-            color: #475569;
-            max-width: 600px;
-            margin-bottom: 28px;
-        }
-
-        .hero-actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 16px;
-            align-items: center;
-        }
-
-        .hero-stats {
-            display: flex;
-            gap: 32px;
-            margin-top: 32px;
-            padding-top: 24px;
-            border-top: 1px solid #e2e8f0;
-        }
-
-        .stat-item {
-            display: flex;
-            flex-direction: column;
-        }
-
-        .stat-number {
-            font-weight: 700;
-            font-size: 1.5rem;
-            color: #0b2b1f;
-        }
-
-        .stat-label {
-            font-size: 0.85rem;
-            color: #64748b;
-        }
-
-        .hero-visual {
-            flex: 1 1 380px;
-            background: #e2f0ea;
-            border-radius: 28px;
-            padding: 20px 20px 10px;
-            box-shadow: 0 16px 40px -12px rgba(0,0,0,0.08);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 260px;
-            background-image: radial-gradient(circle at 30% 40%, #d0e8de 0%, #b7d5c5 100%);
-            border: 1px solid rgba(255,255,255,0.5);
-        }
-
-        .hero-visual-inner {
-            background: rgba(255,255,255,0.65);
-            backdrop-filter: blur(4px);
-            border-radius: 20px;
-            padding: 24px 28px;
-            text-align: center;
-            width: 100%;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.02);
-        }
-
-        .hero-visual-inner h3 {
-            color: #1f4f3a;
-            font-weight: 600;
-            font-size: 1.3rem;
-            margin-bottom: 6px;
-        }
-
-        .hero-visual-inner p {
-            color: #2d4d3e;
-            font-size: 0.95rem;
-            opacity: 0.9;
-        }
-
-        .code-snippet {
-            background: #1e293b;
-            color: #d1d9e6;
-            padding: 12px 18px;
-            border-radius: 14px;
-            font-family: 'Menlo', 'Monaco', monospace;
-            font-size: 0.85rem;
-            overflow-x: auto;
-            white-space: nowrap;
-            margin: 16px 0 0;
-            text-align: left;
-        }
-
-        /* 特性网格 */
-        .section-title {
-            font-size: 2rem;
-            font-weight: 700;
-            letter-spacing: -0.01em;
-            color: #0b2b1f;
-            margin-bottom: 12px;
-        }
-
-        .section-sub {
-            color: #64748b;
-            margin-bottom: 36px;
-            font-size: 1.1rem;
-        }
-
-        .features-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-            gap: 28px;
-            margin: 40px 0 56px;
-        }
-
-        .feature-card {
-            background: white;
-            border-radius: 24px;
-            padding: 24px 20px;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.02);
-            border: 1px solid #edf2f6;
-            transition: 0.15s ease;
-        }
-
-        .feature-card:hover {
-            border-color: #bcd9ce;
-            box-shadow: 0 12px 24px -12px rgba(0,0,0,0.06);
-        }
-
-        .feature-icon {
-            font-size: 2rem;
-            margin-bottom: 12px;
-        }
-
-        .feature-card h3 {
-            font-weight: 600;
-            font-size: 1.2rem;
-            margin-bottom: 8px;
-            color: #0b2b1f;
-        }
-
-        .feature-card p {
-            color: #475569;
-            font-size: 0.95rem;
-        }
-
-        .feature-tag {
-            display: inline-block;
-            background: #e7f0ec;
-            color: #1f4f3a;
-            font-size: 0.7rem;
-            font-weight: 600;
-            padding: 2px 12px;
-            border-radius: 30px;
-            margin-top: 10px;
-        }
-
-        /* 支持表格 */
-        .support-matrix {
-            background: white;
-            border-radius: 24px;
-            border: 1px solid #e9edf2;
-            overflow-x: auto;
-            margin: 24px 0 48px;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.01);
-        }
-
-        .matrix-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.95rem;
-            min-width: 500px;
-        }
-
-        .matrix-table th {
-            text-align: left;
-            padding: 16px 20px;
-            background: #f8fafc;
-            color: #1e293b;
-            font-weight: 600;
-            border-bottom: 1px solid #e2e8f0;
-        }
-
-        .matrix-table td {
-            padding: 14px 20px;
-            border-bottom: 1px solid #edf2f6;
-            color: #334155;
-        }
-
-        .matrix-table tr:last-child td {
-            border-bottom: none;
-        }
-
-        .check {
-            color: #2d6a4f;
-            font-weight: 700;
-        }
-
-        .wip {
-            color: #b45309;
-            font-size: 0.9rem;
-        }
-
-        /* 资源与安装 */
-        .install-section {
-            background: white;
-            border-radius: 28px;
-            padding: 36px 32px;
-            margin: 40px 0 32px;
-            border: 1px solid #edf2f6;
-            box-shadow: 0 4px 16px rgba(0,0,0,0.01);
-        }
-
-        .install-section h2 {
-            font-size: 1.8rem;
-            font-weight: 700;
-            color: #0b2b1f;
-            margin-bottom: 8px;
-        }
-
-        .install-steps {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 24px 40px;
-            margin-top: 20px;
-        }
-
-        .step-item {
-            flex: 1 1 200px;
-        }
-
-        .step-item .step-num {
-            font-weight: 600;
-            color: #2d6a4f;
-            font-size: 0.9rem;
-        }
-
-        .step-item p {
-            color: #334155;
-            font-size: 0.95rem;
-        }
-
-        .code-block {
-            background: #1e293b;
-            color: #e2e8f0;
-            border-radius: 16px;
-            padding: 18px 24px;
-            font-family: 'Menlo', monospace;
-            font-size: 0.85rem;
-            overflow-x: auto;
-            margin: 16px 0;
-        }
-
-        .code-block .comment {
-            color: #94a3b8;
-        }
-
-        .resource-links {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px 24px;
-            margin: 20px 0 8px;
-        }
-
-        .resource-links a {
-            color: #2d6a4f;
-            text-decoration: none;
-            font-weight: 500;
-            border-bottom: 1px dotted #b7d9c9;
-        }
-
-        .resource-links a:hover {
-            border-bottom: 1px solid #2d6a4f;
-        }
-
-        .social-section {
-            margin: 48px 0 32px;
-            padding: 20px 0;
-            border-top: 1px solid #e2e8f0;
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .social-links {
-            display: flex;
-            gap: 24px;
-            align-items: center;
-        }
-
-        .social-links a {
-            color: #475569;
-            text-decoration: none;
-            font-weight: 500;
-        }
-
-        .social-links a:hover {
-            color: #2d6a4f;
-        }
-
-        .footer {
-            padding: 24px 0 32px;
-            color: #64748b;
-            font-size: 0.9rem;
-            border-top: 1px solid #e9edf2;
-            margin-top: 20px;
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-        }
-
-        @media (max-width: 700px) {
-            .hero h1 {
-                font-size: 2.4rem;
-            }
-            .navbar {
-                flex-direction: column;
-                align-items: flex-start;
-            }
-            .nav-links {
-                flex-wrap: wrap;
-                gap: 12px;
-            }
-            .hero-stats {
-                flex-wrap: wrap;
-                gap: 16px;
-            }
-        }
-    </style>
+    /* ---------- Responsive ---------- */
+    @media (max-width: 1024px) {
+      .hero-grid { grid-template-columns: 1fr; gap: 40px; }
+      .hero-card { max-width: 620px; }
+      .highlights .highlight-grid { grid-template-columns: repeat(2, 1fr); }
+      .features-grid { grid-template-columns: repeat(2, 1fr); }
+      .install-layout, .resources-grid { grid-template-columns: 1fr; }
+      .flow { grid-template-columns: 1fr; }
+      .flow-arrow { transform: rotate(90deg); padding: 2px 0; }
+    }
+    @media (max-width: 720px) {
+      .container { width: calc(100% - 32px); }
+      .section { padding: 62px 0; }
+      .nav-toggle { display: inline-flex; }
+      .nav-links {
+        display: none; position: absolute; top: 72px; left: 0; right: 0;
+        flex-direction: column; align-items: stretch; gap: 4px; padding: 14px 16px 20px;
+        background: #fff; border-bottom: 1px solid var(--line); box-shadow: var(--shadow);
+      }
+      .nav-links.open { display: flex; }
+      .nav-links > a.nav-item { padding: 9px 6px; }
+      .nav-links .btn { margin-top: 6px; }
+      .hero { padding: 48px 0 58px; }
+      .hero-facts { grid-template-columns: repeat(2, 1fr); }
+      .highlights .highlight-grid, .features-grid, .download-list, .tree-grid { grid-template-columns: 1fr; }
+      .pipeline { grid-template-columns: 1fr; gap: 8px; }
+      .pipeline .arrow { transform: rotate(90deg); }
+      .cta { flex-direction: column; align-items: flex-start; padding: 30px 24px; }
+      .footer-top { flex-direction: column; }
+    }
+  </style>
 </head>
 <body>
-    <div class="container">
-        <!-- 导航 -->
-        <nav class="navbar">
-            <div class="logo-area">
-                <div class="logo-icon">青罗</div>
-                <div class="logo-text">Chilo <span>· 地图</span></div>
-            </div>
-            <div class="nav-links">
-                <a href="#features">特性</a>
-                <a href="#install">安装</a>
-                <a href="#resources">资源</a>
-                <a href="https://github.com/qmjy/Chilo" target="_blank" class="btn-ghost">GitHub</a>
-                <a href="https://github.com/qmjy/Chilo/releases" target="_blank" class="btn-primary">下载</a>
-            </div>
-        </nav>
 
-        <!-- Hero -->
-        <section class="hero">
-            <div class="hero-content">
-                <div class="hero-badge">🌿 开源 · 轻量级地图服务</div>
-                <h1>
-                    江作<em>青罗</em>带，<br>
-                    山如碧玉簪
-                </h1>
-                <p>
-                    青罗地图 (Chilo) 为私有化地图部署提供完整解决方案，<br>
-                    支持离线瓦片、地理逆编码、路径规划与POI搜索。
-                </p>
-                <div class="hero-actions">
-                    <a href="https://github.com/qmjy/Chilo" target="_blank" class="btn-primary" style="padding: 10px 32px;">GitHub 仓库</a>
-                    <a href="#install" style="color: #2d6a4f; font-weight: 500;">快速开始 →</a>
-                </div>
-                <div class="hero-stats">
-                    <div class="stat-item"><span class="stat-number">mbtiles</span><span class="stat-label">离线瓦片</span></div>
-                    <div class="stat-item"><span class="stat-number">tpk</span><span class="stat-label">紧凑包</span></div>
-                    <div class="stat-item"><span class="stat-number">OSM</span><span class="stat-label">PBF / POI</span></div>
-                </div>
-            </div>
-            <div class="hero-visual">
-                <div class="hero-visual-inner">
-                    <h3>🗺️ 青罗 · 地图服务</h3>
-                    <p>localhost:10101 即刻体验</p>
-                    <div class="code-snippet">java -jar Chilo-xxx.jar --dataPath="your/data"</div>
-                    <p style="margin-top: 12px; font-size: 0.8rem; opacity: 0.7;">支持 WGS84 / CGCS2000</p>
-                </div>
-            </div>
-        </section>
-
-        <!-- 特性总览 -->
-        <div id="features">
-            <h2 class="section-title">核心能力</h2>
-            <p class="section-sub">开箱即用的地图服务，为离线场景与私有化部署而生</p>
-        </div>
-
-        <div class="features-grid">
-            <div class="feature-card"><div class="feature-icon">📦</div><h3>离线瓦片服务</h3><p>mbtiles / tpk 格式支持，MVT(pbf) 元数据查看</p><span class="feature-tag">底图切片</span></div>
-            <div class="feature-card"><div class="feature-icon">📍</div><h3>地理逆编码</h3><p>坐标转地址，支持国际化与行政区划查询</p><span class="feature-tag">逆地理</span></div>
-            <div class="feature-card"><div class="feature-icon">🧭</div><h3>路径规划</h3><p>基于 OSM 数据的路线计算</p><span class="feature-tag">路线</span></div>
-            <div class="feature-card"><div class="feature-icon">🔍</div><h3>POI 搜索</h3><p>离线兴趣点检索，灵活可定制</p><span class="feature-tag">搜索</span></div>
-            <div class="feature-card"><div class="feature-icon">🖼️</div><h3>静态地图</h3><p>生成静态地图图片 (开发中)</p><span class="feature-tag">🏃 进行中</span></div>
-            <div class="feature-card"><div class="feature-icon">🗺️</div><h3>行政区划</h3><p>全球级联数据与边界查询，国际化支持</p><span class="feature-tag">边界</span></div>
-        </div>
-
-        <!-- 支持矩阵 -->
-        <div style="margin: 24px 0 8px;">
-            <h3 style="font-weight: 600; font-size: 1.3rem;">数据格式支持</h3>
-        </div>
-        <div class="support-matrix">
-            <table class="matrix-table">
-                <thead><tr><th>能力</th><th>mbtiles</th><th>tpk</th><th>osm.pbf</th><th>OSMB (geojson)</th><th>osm.poi</th></tr></thead>
-                <tbody>
-                    <tr><td>底图切片</td><td class="check">✅</td><td class="check">✅</td><td>—</td><td>—</td><td>—</td></tr>
-                    <tr><td>地理逆编码</td><td>—</td><td>—</td><td>—</td><td>✅</td><td>—</td></tr>
-                    <tr><td>路径规划</td><td>—</td><td>—</td><td>✅</td><td>—</td><td>—</td></tr>
-                    <tr><td>POI 搜索</td><td>—</td><td>—</td><td>—</td><td>—</td><td>✅</td></tr>
-                    <tr><td>静态地图</td><td class="wip">🏃</td><td class="wip">🏃</td><td class="wip">🏃</td><td class="wip">🏃</td><td class="wip">🏃</td></tr>
-                </tbody>
-            </table>
-        </div>
-
-        <!-- 安装与资源 -->
-        <div id="install" class="install-section">
-            <h2>⚡ 快速安装</h2>
-            <p style="color: #475569; margin-bottom: 12px;">确保已安装 Git, JDK 21, Maven</p>
-            <div class="code-block">
-                git clone git@github.com:qmjy/Chilo.git<br>
-                cd Chilo<br>
-                mvn clean package
-            </div>
-            <p style="margin: 8px 0 4px; font-weight: 500;">启动服务</p>
-            <div class="code-block">
-                cd target<br>
-                java -jar Chilo-xxx.jar --dataPath="你的数据目录"
-            </div>
-            <div style="background: #f0f6f3; padding: 8px 16px; border-radius: 30px; display: inline-block; margin-top: 12px; font-size: 0.9rem;">
-                🌐 访问 <strong>http://localhost:10101</strong> 查看系统页面
-            </div>
-            <div style="margin-top: 20px;">
-                <p style="font-weight: 500;">资源目录结构示例</p>
-                <div class="code-block" style="background: #0f172a; font-size: 0.8rem;">
-                    data/<br>
-                    ├── assets/ (fonts, sprites)<br>
-                    ├── styles/ (world.json)<br>
-                    ├── poi/ (xxx.osm.poi)<br>
-                    ├── osm.pbf/ (Chengdu.osm.pbf)<br>
-                    ├── gpkg/ (chengdu.gpkg)<br>
-                    ├── tilesets/ (Chengdu.mbtiles, .tpk)<br>
-                    └── OSMB/ (China.geojson)
-                </div>
-            </div>
-        </div>
-
-        <!-- 资源下载 -->
-        <div id="resources">
-            <h2 class="section-title">📦 数据资源</h2>
-            <p class="section-sub">示例瓦片数据与风格资源，快速开始你的地图项目</p>
-            <div class="resource-links">
-                <a href="https://cloud.189.cn/web/share?code=iMzYNvfiEbIb" target="_blank">河北省 (250128) </a>
-                <a href="https://cloud.189.cn/web/share?code=VrmEFbiQRn6n" target="_blank">四川省 (240818) </a>
-                <a href="https://cloud.189.cn/web/share?code=jERjmaNFNRVv" target="_blank">广西省 (241025) </a>
-                <a href="https://cloud.189.cn/web/share?code=qaqi227NnAJj" target="_blank">中国 (240127) </a>
-            </div>
-            <div style="margin: 16px 0 0;">
-                <span style="background: #eef3f0; padding: 4px 14px; border-radius: 30px; font-size: 0.85rem;">🎨 地图主题: <a href="https://github.com/teamapps-org/maplibre-gl-styles" target="_blank" style="color: #1f4f3a;">Maplibre 风格</a></span>
-                <span style="background: #eef3f0; padding: 4px 14px; border-radius: 30px; font-size: 0.85rem; margin-left: 8px;">🗺️ VersaTiles 风格</span>
-            </div>
-            <p style="margin-top: 20px; color: #475569;">更多数据或定制需求，请通过 <a href="https://github.com/qmjy/Chilo/issues" target="_blank" style="color: #2d6a4f;">issue</a> 反馈。</p>
-        </div>
-
-        <!-- 社交 & 社区 -->
-        <div class="social-section">
-            <div>
-                <span style="font-weight: 600; font-size: 1.2rem;">💬 社区</span>
-            </div>
-            <div class="social-links">
-                <a href="https://github.com/qmjy/Chilo" target="_blank">GitHub</a>
-                <a href="#" style="cursor: default;">QQ群: 1005408393</a>
-                <a href="https://github.com/qmjy/Chilo/issues" target="_blank">提交 Issue</a>
-            </div>
-        </div>
-
-        <!-- 页脚 -->
-        <footer class="footer">
-            <span>© 2026 青罗地图 · Chilo 开源项目</span>
-            <span>基于 MIT 协议 · 由 <a href="https://github.com/qmjy" target="_blank" style="color: #2d6a4f;">qmjy</a> 维护</span>
-        </footer>
+  <!-- ================= 导航 ================= -->
+  <header class="nav">
+    <div class="container nav-inner">
+      <a class="brand" href="#top" aria-label="青罗地图首页">
+        <img src="assets/logo_320x320.png" alt="青罗地图 Logo" width="44" height="44">
+        <span class="brand-text">
+          <span class="brand-name">青罗<em>地图</em> · Chilo</span>
+          <span class="brand-sub">轻量级开源地图服务器</span>
+        </span>
+      </a>
+      <button class="nav-toggle" id="navToggle" aria-label="展开导航菜单" aria-expanded="false">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <nav class="nav-links" id="navLinks" aria-label="主导航">
+        <a class="nav-item" href="#highlights">版本亮点</a>
+        <a class="nav-item" href="#features">核心能力</a>
+        <a class="nav-item" href="#pipeline">自动切片</a>
+        <a class="nav-item" href="#matrix">格式支持</a>
+        <a class="nav-item" href="#install">快速开始</a>
+        <a class="nav-item" href="#resources">资源</a>
+        <a class="btn btn-ghost" href="https://github.com/qmjy/Chilo" target="_blank" rel="noopener">GitHub</a>
+        <a class="btn btn-primary" href="https://github.com/qmjy/Chilo/releases" target="_blank" rel="noopener">获取版本</a>
+      </nav>
     </div>
+  </header>
+
+  <!-- ================= Hero ================= -->
+  <section class="hero" id="top">
+    <div class="container hero-grid">
+      <div>
+        <div class="version-pill">
+          <span class="dot">青</span>
+          <span>最新主线</span>
+          <code>v1.0.2-SNAPSHOT</code>
+          <span>· 2026.12 更新</span>
+        </div>
+        <h1>
+          江作<em>青罗带</em>，<br>山如碧玉簪
+          <span class="quote-caption">—— 化用韩愈诗句，以蜿蜒江河道路为“青罗带”，绘地图上线性之美</span>
+        </h1>
+        <p class="hero-lead">
+          <strong>青罗地图（Chilo）</strong> 是为私有化地图部署打造的轻量级 Java 地图服务器。
+          从 <code>osm.pbf / shapefile / gpkg</code> 一键自动切片到 <code>mbtiles / tpk / vtpk</code> 多格式瓦片发布，
+          以 MapLibre GL 与 OpenLayers 双引擎呈现，让离线与内网地图服务开箱即用。
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="https://github.com/qmjy/Chilo" target="_blank" rel="noopener">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49v-1.7c-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.4 9.4 0 0 1 12 6.84c.85 0 1.7.12 2.5.35 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.79-4.57 5.05.36.32.68.94.68 1.9v2.82c0 .27.18.6.69.49A10.26 10.26 0 0 0 22 12.25C22 6.58 17.52 2 12 2Z"/></svg>
+            GitHub 仓库
+          </a>
+          <a class="btn btn-outline" href="#install">快速开始 →</a>
+          <a class="btn btn-outline" href="http://localhost:10101/swagger-ui/index.html" target="_blank" rel="noopener">开放接口</a>
+        </div>
+        <div class="hero-facts">
+          <div><div class="fact-num">7+</div><div class="fact-label">可接入数据格式</div></div>
+          <div><div class="fact-num">z0 – z14</div><div class="fact-label">Planetiler 自动切片</div></div>
+          <div><div class="fact-num">2 引擎</div><div class="fact-label">MapLibre / OpenLayers</div></div>
+          <div><div class="fact-num">JDK 21</div><div class="fact-label">跨平台 · X86 / ARM</div></div>
+        </div>
+      </div>
+
+      <!-- 右侧服务示意卡 -->
+      <div class="hero-card reveal">
+        <div class="hero-card-head">
+          <div class="hero-card-title">
+            <img src="assets/logo_320x320.png" alt="青罗地图图标" width="40" height="40">
+            <span>青罗 · 地图服务控制台</span>
+          </div>
+          <span class="live-badge">服务就绪</span>
+        </div>
+        <div class="map-canvas">
+          <div class="map-pin">WGS84 / CGCS2000 · z0–z14</div>
+          <svg viewBox="0 0 460 200" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+            <defs>
+              <linearGradient id="riverGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#4fd1c5"/><stop offset="1" stop-color="#38bdf8"/>
+              </linearGradient>
+              <linearGradient id="hillGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#2f7d76"/><stop offset="1" stop-color="#134e4a"/>
+              </linearGradient>
+            </defs>
+            <g stroke="rgba(165,243,208,.10)" stroke-width="1" fill="none">
+              <path d="M-20 40 Q90 -10 200 45 T480 30"/><path d="M-20 60 Q90 10 200 65 T480 50"/>
+              <path d="M-20 80 Q90 30 200 85 T480 70"/><path d="M-20 160 Q130 110 250 170 T480 150"/>
+              <path d="M-20 180 Q130 130 250 190 T480 170"/>
+            </g>
+            <path d="M0 125 Q75 80 140 118 T280 98 T460 130" stroke="rgba(255,255,255,.12)" stroke-width="9" fill="none"/>
+            <path d="M0 125 Q75 80 140 118 T280 98 T460 130" stroke="url(#riverGrad)" stroke-width="4" stroke-linecap="round" fill="none"/>
+            <path d="M40 200 L118 92 L168 142 L222 62 L296 150 L344 112 L430 200 Z" fill="url(#hillGrad)" opacity=".62"/>
+            <path d="M118 92 L142 122 L126 116 L112 130 Z M222 62 L246 94 L228 86 L214 100 Z" fill="#e6fffa" opacity=".8"/>
+            <circle cx="222" cy="98" r="6" fill="#f4a72c"/><circle cx="222" cy="98" r="12" fill="none" stroke="#f4a72c" stroke-opacity=".45"/>
+            <circle cx="334" cy="124" r="4" fill="#7dd3fc"/><circle cx="96" cy="132" r="4" fill="#7dd3fc"/>
+          </svg>
+          <div class="map-pill">Chilo Blue / VersaTiles / OSM Bright</div>
+        </div>
+        <div class="pipeline">
+          <div><b>source/</b><span>osm.pbf · shp · gpkg</span></div>
+          <div class="arrow">→</div>
+          <div><b>Planetiler</b><span>OpenMapTiles Profile</span></div>
+          <div class="arrow">→</div>
+          <div><b>tilesets/</b><span>mbtiles 瓦片服务</span></div>
+        </div>
+        <div class="hero-terminal">
+          <div><span class="prompt">$</span> java -jar Chilo-1.0.2-SNAPSHOT.jar <span class="flag">--datapath</span>=./data</div>
+          <div class="dim"># 浏览器访问 http://localhost:10101 查看系统页面</div>
+          <div class="dim"># 接口文档 http://localhost:10101/swagger-ui/index.html</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 版本亮点 ================= -->
+  <section class="highlights" id="highlights">
+    <div class="container">
+      <div class="highlight-grid">
+        <div class="highlight reveal">
+          <div class="highlight-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v6m0 0 3-3m-3 3L9 5"/><path d="M4 14a8 8 0 0 0 16 0"/><path d="M4 14h3m10 0h3"/></svg>
+          </div>
+          <div><h3>自动切片流水线</h3><p>source 目录增量扫描，Planetiler 独立 JVM 子进程生成 OpenMapTiles 规范 mbtiles，支持 3D 建筑高度。</p></div>
+        </div>
+        <div class="highlight reveal">
+          <div class="highlight-icon blue">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 7l9 5 9-5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg>
+          </div>
+          <div><h3>GeoTools SPI 多源架构</h3><p>按 SPI 规范自动认领 mbtiles、tpk/tpkx、vtpk、shapefile、osm.pbf、gpkg 与 GeoJSON 数据源。</p></div>
+        </div>
+        <div class="highlight reveal">
+          <div class="highlight-icon gold">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg>
+          </div>
+          <div><h3>双引擎 · 多主题</h3><p>MapLibre GL 与 OpenLayers 自由切换，内置 Chilo Blue、VersaTiles 等风格，支持字体与精灵资源在线管理。</p></div>
+        </div>
+        <div class="highlight reveal">
+          <div class="highlight-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>
+          </div>
+          <div><h3>实时路况与开放 API</h3><p>高德实时路况瓦片代理可叠加离线底图；Swagger / OpenAPI 覆盖瓦片、切片、区划、POI 与路由接口。</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 核心能力 ================= -->
+  <section class="section" id="features">
+    <div class="container">
+      <div class="section-head center reveal">
+        <span class="eyebrow">Core Capabilities</span>
+        <h2>一套服务，覆盖离线地图全链路</h2>
+        <p>从数据接入、自动切片、瓦片发布到前端可视化与空间查询，降低私有化地图部署门槛</p>
+      </div>
+      <div class="features-grid">
+        <article class="feature reveal">
+          <div class="feature-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></div>
+          <h3>多格式瓦片服务</h3>
+          <p>发布 mbtiles / tpk·tpkx / vtpk / gpkg 瓦片，支持 PNG(8/24/32)、JPG、WEBP 与 MVT/PBF，提供 TileJSON 3.0 元数据与 mbtiles 合并。</p>
+          <span class="tag">瓦片发布</span>
+        </article>
+        <article class="feature reveal">
+          <div class="feature-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v5h5"/><path d="M5 21V8l7-5 7 5v13"/><path d="M9 12h6M9 16h6"/></svg></div>
+          <h3>自动化切片引擎</h3>
+          <p>基于 Planetiler 与 OpenMapTiles Profile，将 osm.pbf / shapefile / gpkg 自动切为 mbtiles；独立子进程运行，不挤占主服务内存。</p>
+          <span class="tag">v1.0.2 重点</span>
+        </article>
+        <article class="feature reveal">
+          <div class="feature-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></div>
+          <h3>行政区划与逆地理</h3>
+          <p>全球行政区划级联数据、边界查询与点包含判断，支持国际化；提供基于 OSM 数据的简易地理逆编码。</p>
+          <span class="tag">空间查询</span>
+        </article>
+        <article class="feature reveal">
+          <div class="feature-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></div>
+          <h3>离线 POI 搜索</h3>
+          <p>基于 <code>*.osm.poi</code> 索引实现离线兴趣点检索，可指定数据文件查询，也可从 MVT/PBF 中提取 POI 数据。</p>
+          <span class="tag">离线检索</span>
+        </article>
+        <article class="feature reveal">
+          <div class="feature-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="18" r="2"/><circle cx="19" cy="6" r="2"/><path d="M7 17c3 0 3-10 10-10"/></svg></div>
+          <h3>路径规划</h3>
+          <p>依托 OSM 路网数据提供离线路线计算能力，适用于无外网或内网专网场景。</p>
+          <span class="tag">路线分析</span>
+        </article>
+        <article class="feature reveal">
+          <div class="feature-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 14h7v7h-7z"/><path d="M10 6h6a2 2 0 0 1 2 2v6"/><path d="m14 10 4 4 4-4"/></svg></div>
+          <h3>地图工具与地理配准</h3>
+          <p>图片像素坐标到经纬度的地理配准（投影到地图）、shapefile 转 GeoJSON、中心点坐标与瓦片网格等在线工具。</p>
+          <span class="tag">实用工具</span>
+        </article>
+        <article class="feature reveal">
+          <div class="feature-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15a8 8 0 0 1 16 0"/><path d="M12 7v8"/><path d="M7 19h10"/></svg></div>
+          <h3>高德实时路况代理</h3>
+          <p>通过 <code>/api/proxy/traffictile</code> 代理实时交通栅格瓦片，支持缓存、鉴权与超时控制，可叠加在离线底图之上。</p>
+          <span class="tag">动态图层</span>
+        </article>
+        <article class="feature reveal">
+          <div class="feature-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/><path d="M4 12h16"/></svg></div>
+          <h3>字体、精灵与静态资源</h3>
+          <p>内置字形（PBF）与精灵（sprite）管理服务，支持上传字体包；提供 assets 静态资源 HTTP 服务，满足样式本地化需求。</p>
+          <span class="tag">资源服务</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 自动切片流水线 ================= -->
+  <section class="section pipeline-section" id="pipeline">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow">Automated Tiling · v1.0.2</span>
+        <h2>把原始数据放进去，瓦片服务自动就绪</h2>
+        <p>按约定目录投放 osm.pbf、shapefile 或 GeoPackage，服务每 30 秒增量扫描，自动调用 Planetiler 在独立子进程中完成切片</p>
+      </div>
+      <div class="flow">
+        <div class="flow-step reveal">
+          <div class="flow-num">STEP 01 / INPUT</div>
+          <h3>数据接入 <code>source/</code></h3>
+          <p>按格式放入 <code>osm.pbf/</code>、<code>shapefile/</code>、<code>gpkg/</code>；GeoTools SPI 自动识别数据源，无需手写格式分支。</p>
+        </div>
+        <div class="flow-arrow" aria-hidden="true">→</div>
+        <div class="flow-step active reveal">
+          <div class="flow-num">STEP 02 / BUILD</div>
+          <h3>Planetiler 切片流水线</h3>
+          <p>OpenMapTiles Profile 生成矢量瓦片，含 3D 建筑 <code>render_height</code> 属性；独立 JVM 子进程运行，<code>-Xmx</code> 由 <code>tilegen.max-heap-mb</code> 控制。</p>
+        </div>
+        <div class="flow-arrow" aria-hidden="true">→</div>
+        <div class="flow-step reveal">
+          <div class="flow-num">STEP 03 / SERVE</div>
+          <h3>瓦片发布 <code>tilesets/</code></h3>
+          <p>产物落盘为 mbtiles 并由瓦片服务实时加载，可直接通过 MapLibre GL / OpenLayers 访问与预览。</p>
+        </div>
+      </div>
+      <div class="api-strip reveal">
+        <b>切片管理接口</b>
+        <span class="api-chip">GET /api/tilegen</span>
+        <span class="api-chip">GET /api/tilegen/sources</span>
+        <span class="api-chip">POST /api/tilegen/scan</span>
+        <span class="api-chip">POST /api/tilegen/{name}?force=true</span>
+      </div>
+      <p class="config-note reveal">
+        可调参数：<code>tilegen.minzoom / maxzoom</code>（默认 0–14）、<code>tilegen.threads</code>（默认最多 4 个 worker）、
+        <code>tilegen.max-heap-mb</code>（默认 2048 MB，省级以上数据可调大）、<code>tilegen.scan-interval-ms</code>（默认 30000 ms）。
+      </p>
+    </div>
+  </section>
+
+  <!-- ================= 支持矩阵 ================= -->
+  <section class="section" id="matrix">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow">Format Support</span>
+        <h2>数据格式与能力支持</h2>
+        <p>覆盖主流离线瓦片包与开放地理数据格式，按需组合构建地图服务</p>
+      </div>
+      <div class="tabs reveal" role="tablist" aria-label="支持矩阵切换">
+        <button class="tab active" role="tab" aria-selected="true" data-tab="matrix-data">能力矩阵</button>
+        <button class="tab" role="tab" aria-selected="false" data-tab="matrix-render">渲染与样式</button>
+      </div>
+
+      <div class="tab-panel active" id="matrix-data" role="tabpanel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>能力</th><th>mbtiles</th><th>tpk / tpkx</th><th>vtpk</th><th>osm.pbf</th><th>shapefile / gpkg</th><th>OSMB (geojson)</th><th>osm.poi</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>底图瓦片服务</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td></tr>
+              <tr><td>自动切片为 mbtiles</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td></tr>
+              <tr><td>地理逆编码</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td><td class="no">—</td></tr>
+              <tr><td>路径规划</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+              <tr><td>POI 搜索</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td></tr>
+              <tr><td>行政区划（含边界）</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="yes">✓</td><td class="no">—</td></tr>
+              <tr><td>静态地图</td><td class="wip">进行中</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="format-list reveal">
+          <span class="format-pill">.mbtiles</span><span class="format-pill">.tpk / .tpkx</span><span class="format-pill">.vtpk</span>
+          <span class="format-pill">.osm.pbf</span><span class="format-pill">.shp</span><span class="format-pill">.gpkg</span>
+          <span class="format-pill">.geojson</span><span class="format-pill">.osm.poi</span><span class="format-pill">.pbf / .mvt</span>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="matrix-render" role="tabpanel">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>渲染能力</th><th>MapLibre GL</th><th>OpenLayers</th><th>说明</th></tr></thead>
+            <tbody>
+              <tr><td>栅格瓦片（PNG / JPG / WEBP）</td><td class="yes">✓</td><td class="yes">✓</td><td style="text-align:left;color:var(--muted);font-size:13px;">支持 png8 / png24 / png32 等多种编码</td></tr>
+              <tr><td>MVT 矢量瓦片</td><td class="yes">✓</td><td class="yes">✓</td><td style="text-align:left;color:var(--muted);font-size:13px;">通过 ol-mapbox-style 适配矢量样式</td></tr>
+              <tr><td>主题样式切换</td><td class="yes">✓</td><td class="yes">✓</td><td style="text-align:left;color:var(--muted);font-size:13px;">Chilo Blue、VersaTiles、OSM Bright、Positron 等</td></tr>
+              <tr><td>字体 / 精灵资源</td><td class="yes">✓</td><td class="yes">✓</td><td style="text-align:left;color:var(--muted);font-size:13px;">内置 glyphs 与 sprite 服务，支持在线上传管理</td></tr>
+              <tr><td>实时路况图层叠加</td><td class="yes">✓</td><td class="yes">✓</td><td style="text-align:left;color:var(--muted);font-size:13px;">高德路况瓦片代理，可叠加离线底图</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 快速开始 ================= -->
+  <section class="section" id="install" style="background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line);">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow">Quick Start</span>
+        <h2>三步启动你的离线地图服务</h2>
+        <p>环境要求：Git、JDK 21、Maven；支持 Windows / Linux / macOS 与 X86 / ARM 架构</p>
+      </div>
+      <div class="install-layout">
+        <div class="code-card reveal">
+          <div class="code-card-head">
+            <div class="code-tabs" role="tablist" aria-label="命令示例">
+              <button class="code-tab active" role="tab" aria-selected="true" data-code="build">构建</button>
+              <button class="code-tab" role="tab" aria-selected="false" data-code="run">启动</button>
+              <button class="code-tab" role="tab" aria-selected="false" data-code="test">测试</button>
+              <button class="code-tab" role="tab" aria-selected="false" data-code="api">API 调用</button>
+            </div>
+            <button class="copy-btn" id="copyBtn" type="button">复制</button>
+          </div>
+          <div class="code-body">
+            <div class="code-panel active" data-code="build"><pre><span class="c"># 克隆并打包（版本 v1.0.2-SNAPSHOT）</span>
+<span class="k">git clone</span> git@github.com:qmjy/Chilo.git
+<span class="k">cd</span> Chilo
+<span class="k">mvn clean package</span></pre></div>
+            <div class="code-panel" data-code="run"><pre><span class="c"># 通过启动参数指定数据目录</span>
+<span class="k">cd</span> target
+<span class="k">java -jar</span> <span class="y">Chilo-1.0.2-SNAPSHOT.jar</span> <span class="g">--datapath</span>=<span class="y">"your data path"</span>
+
+<span class="c"># 等价写法：环境变量或 application.yml 的 data-path</span>
+<span class="k">DATAPATH</span>=/path/to/data java -jar Chilo-xxx.jar</pre></div>
+            <div class="code-panel" data-code="test"><pre><span class="c"># 注入数据目录运行集成测试（未注入时依赖真实数据的用例自动跳过）</span>
+<span class="k">mvn test</span> <span class="g">-Ddatapath</span>=<span class="y">"your data path"</span>
+
+<span class="c"># 或写入 src/test/resources/chilo-test.local.properties</span>
+datapath=/path/to/data</pre></div>
+            <div class="code-panel" data-code="api"><pre><span class="c"># 查看切片服务概览与数据源</span>
+<span class="k">curl</span> http://localhost:10101/api/tilegen
+<span class="k">curl</span> http://localhost:10101/api/tilegen/sources
+
+<span class="c"># 立即扫描并触发指定数据集切片</span>
+<span class="k">curl -X POST</span> http://localhost:10101/api/tilegen/scan
+<span class="k">curl -X POST</span> <span class="y">"http://localhost:10101/api/tilegen/Chengdu?force=true"</span></pre></div>
+          </div>
+        </div>
+
+        <div class="install-steps">
+          <div class="step reveal">
+            <div class="step-n">1</div>
+            <div><h3>准备数据目录</h3><p>按 <code>source/</code>、<code>tilesets/</code>、<code>styles/</code>、<code>fonts/</code> 等约定组织数据，详见下方目录结构。</p></div>
+          </div>
+          <div class="step reveal">
+            <div class="step-n">2</div>
+            <div><h3>构建并启动服务</h3><p><code>--datapath</code>、<code>--dataPath</code>、<code>--data-path</code> 与环境变量 <code>DATAPATH</code> 等价；默认端口 <code>10101</code>。</p></div>
+          </div>
+          <div class="step reveal">
+            <div class="step-n">3</div>
+            <div><h3>在线预览与调用接口</h3><p>打开系统页面查看瓦片集、字体与预览工具；通过 <code>/swagger-ui/index.html</code> 浏览完整 OpenAPI 文档。</p></div>
+          </div>
+          <div class="url-banner reveal">
+            <span>🌐 启动后访问</span>
+            <strong>http://localhost:10101</strong>
+            <span>· 接口文档 <strong>/swagger-ui/index.html</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="tree-card reveal">
+        <h3>推荐的数据目录结构</h3>
+        <div class="tree-grid">
+          <div class="tree"><span class="dir">data/</span>
+├─ <span class="dir">fonts/</span>                  <span class="cm"># 字体库，fonts.html 上传也写入此处</span>
+├─ <span class="dir">assets/</span>                <span class="cm"># 静态资源（others / sprites）</span>
+│  └─ <span class="dir">sprites/streets/</span>    <span class="cm"># sprite.json / sprite.png / @2x</span>
+├─ <span class="dir">styles/</span>                <span class="cm"># world.json 等样式文件</span>
+├─ <span class="dir">poi/</span>                   <span class="cm"># xxx.osm.poi 离线 POI 索引</span>
+├─ <span class="dir">source/</span>                <span class="cm"># 数据源，启动与每 30 秒增量扫描</span>
+│  ├─ <span class="dir">osm.pbf/</span>            <span class="cm"># Chengdu.osm.pbf → tilesets/Chengdu.mbtiles</span>
+│  ├─ <span class="dir">shapefile/</span>          <span class="cm"># roads.shp 或一套 shp 一个子目录</span>
+│  └─ <span class="dir">gpkg/</span>               <span class="cm"># chengdu.gpkg → tilesets/chengdu.mbtiles</span>
+└─ <span class="dir">tilesets/</span>              <span class="cm"># 瓦片服务目录 &amp; 切片产物目录</span>
+   ├─ Chengdu.mbtiles
+   └─ Chengdu.tpk</div>
+          <div class="tree-note">
+            <p>目录要点：</p>
+            <ul>
+              <li><code>source/</code> 下的可识别数据源会自动进入切片队列；产物统一输出到 <code>tilesets/</code>。</li>
+              <li>一套 shapefile 可放在单独子目录（如 <code>source/shapefile/chengdu/</code>），便于管理 <code>.shp/.dbf/.shx/.prj</code>。</li>
+              <li>瓦片切片在独立 JVM 子进程执行，<code>tilegen.max-heap-mb</code> 控制子进程 <code>-Xmx</code>，避免主服务 OOM。</li>
+              <li>需要更快出图时可调低 <code>tilegen.maxzoom</code> 或增加 <code>tilegen.threads</code>。</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 资源下载 ================= -->
+  <section class="section" id="resources">
+    <div class="container">
+      <div class="section-head reveal">
+        <span class="eyebrow">Resources</span>
+        <h2>示例数据与生态资源</h2>
+        <p>下载现成区域瓦片快速体验，或接入自己的 OSM 数据构建专属地图服务</p>
+      </div>
+      <div class="resources-grid">
+        <div class="res-card reveal">
+          <h3>地图瓦片数据（mbtiles）</h3>
+          <p>天翼云分享示例数据，下载后放入 <code>tilesets/</code> 目录即可发布</p>
+          <div class="download-list">
+            <a class="download" href="https://cloud.189.cn/web/share?code=iMzYNvfiEbIb" target="_blank" rel="noopener">
+              <span>河北省<small>250128 · 访问码 2p84</small></span><span class="ext">↗</span>
+            </a>
+            <a class="download" href="https://cloud.189.cn/web/share?code=VrmEFbiQRn6n" target="_blank" rel="noopener">
+              <span>四川省<small>240818 · 访问码 qzv1</small></span><span class="ext">↗</span>
+            </a>
+            <a class="download" href="https://cloud.189.cn/web/share?code=jERjmaNFNRVv" target="_blank" rel="noopener">
+              <span>广西省<small>241025 · 访问码 6ye6</small></span><span class="ext">↗</span>
+            </a>
+            <a class="download" href="https://cloud.189.cn/web/share?code=qaqi227NnAJj" target="_blank" rel="noopener">
+              <span>中国<small>240127 · 访问码 5xyc</small></span><span class="ext">↗</span>
+            </a>
+          </div>
+        </div>
+        <div class="res-card reveal">
+          <h3>相关链接</h3>
+          <p>样式、数据源与社区支持</p>
+          <div class="link-list">
+            <a class="link-row" href="https://github.com/qmjy/Chilo/wiki" target="_blank" rel="noopener"><b>项目 WIKI</b><span>已支持的数据服务地址</span></a>
+            <a class="link-row" href="https://github.com/teamapps-org/maplibre-gl-styles" target="_blank" rel="noopener"><b>MapLibre 主题风格</b><span>样式参考</span></a>
+            <a class="link-row" href="https://github.com/qmjy/poi" target="_blank" rel="noopener"><b>POI 数据项目</b><span>离线检索数据</span></a>
+            <a class="link-row" href="https://www.openstreetmap.org/" target="_blank" rel="noopener"><b>OpenStreetMap</b><span>开放地理数据</span></a>
+            <a class="link-row" href="https://qm.qq.com/q/12A9qSA33U" target="_blank" rel="noopener"><b>QQ 交流群</b><span>1005408393</span></a>
+          </div>
+        </div>
+      </div>
+
+      <div class="cta reveal" style="margin-top:40px;">
+        <div>
+          <h2>让地图服务真正掌握在自己手中</h2>
+          <p>全球地图数据与定制需求欢迎提交 Issue；发现 Bug 或希望贡献特性，期待你的 PR。</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-primary" href="https://github.com/qmjy/Chilo" target="_blank" rel="noopener">Star 项目</a>
+          <a class="btn btn-outline" href="https://github.com/qmjy/Chilo/issues" target="_blank" rel="noopener">提交 Issue</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 页脚 ================= -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-top">
+        <div>
+          <div class="footer-brand">
+            <img src="assets/logo_320x320.png" alt="青罗地图 Logo" width="52" height="52">
+            <div>
+              <b>青罗地图 · Chilo</b>
+              <span>轻量级开源地图服务器 · v1.0.2-SNAPSHOT</span>
+            </div>
+          </div>
+          <p class="footer-poem">“江作青罗带，山如碧玉簪” —— 为私有化地图部署提供优雅解法</p>
+        </div>
+        <div class="footer-links">
+          <div><h4>项目</h4><a href="https://github.com/qmjy/Chilo" target="_blank" rel="noopener">GitHub</a><a href="https://github.com/qmjy/Chilo/releases" target="_blank" rel="noopener">Releases</a><a href="https://github.com/qmjy/Chilo/wiki" target="_blank" rel="noopener">WIKI</a></div>
+          <div><h4>文档</h4><a href="#install">安装启动</a><a href="#pipeline">自动切片</a><a href="#matrix">格式支持</a></div>
+          <div><h4>社区</h4><a href="https://github.com/qmjy/Chilo/issues" target="_blank" rel="noopener">提交 Issue</a><a href="https://qm.qq.com/q/12A9qSA33U" target="_blank" rel="noopener">QQ 群 1005408393</a><a href="mailto:liushaofeng89@qq.com">联系作者</a></div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2025–2026 青罗地图 · Chilo 开源项目 · 基于 MIT 协议发布</span>
+        <span>由 <a href="https://github.com/qmjy" target="_blank" rel="noopener" style="color:#7fe3dc;">qmjy</a> 维护 · 数据主要来自 OpenStreetMap 贡献者</span>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      // 移动端导航
+      var toggle = document.getElementById('navToggle');
+      var links = document.getElementById('navLinks');
+      toggle.addEventListener('click', function () {
+        var open = links.classList.toggle('open');
+        toggle.setAttribute('aria-expanded', String(open));
+      });
+      links.querySelectorAll('a').forEach(function (a) {
+        a.addEventListener('click', function () {
+          links.classList.remove('open');
+          toggle.setAttribute('aria-expanded', 'false');
+        });
+      });
+
+      // 通用 Tab 切换
+      function bindTabs(attr, panelSelector, panelPrefix) {
+        var buttons = document.querySelectorAll('[' + attr + ']');
+        var panels = document.querySelectorAll(panelSelector);
+        buttons.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            var target = btn.getAttribute(attr);
+            buttons.forEach(function (b) {
+              var active = b === btn;
+              b.classList.toggle('active', active);
+              b.setAttribute('aria-selected', String(active));
+            });
+            panels.forEach(function (panel) {
+              panel.classList.toggle('active', panel.getAttribute('data-' + panelPrefix) === target);
+            });
+          });
+        });
+      }
+      bindTabs('data-tab', '.tab-panel', 'tab');
+      bindTabs('data-code', '.code-panel', 'code');
+
+      // 代码复制
+      var copyBtn = document.getElementById('copyBtn');
+      copyBtn.addEventListener('click', function () {
+        var panel = document.querySelector('.code-panel.active pre');
+        if (!panel) return;
+        var text = panel.textContent;
+        var done = function () {
+          copyBtn.textContent = '已复制 ✓';
+          setTimeout(function () { copyBtn.textContent = '复制'; }, 1600);
+        };
+        var fallback = function () {
+          var ta = document.createElement('textarea');
+          ta.value = text; document.body.appendChild(ta); ta.select();
+          try { document.execCommand('copy'); done(); } catch (e) {}
+          document.body.removeChild(ta);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(fallback);
+        } else { fallback(); }
+      });
+
+      // 滚动渐入（无 JS 时内容默认可见；首屏元素同步显示）
+      var items = document.querySelectorAll('.reveal');
+      var vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      items.forEach(function (el) {
+        var rect = el.getBoundingClientRect();
+        if (rect.top < vh && rect.bottom > 0) el.classList.add('in');
+      });
+      if ('IntersectionObserver' in window) {
+        document.documentElement.classList.add('js-reveal');
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('in');
+              io.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
+        items.forEach(function (el) { if (!el.classList.contains('in')) io.observe(el); });
+      }
+    })();
+  </script>
 </body>
 </html>
