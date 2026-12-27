@@ -180,7 +180,7 @@ public class PlanetilerTileGeneratorTest {
     }
 
     /** 手工构造只含一条 highway=primary 道路的最小合法 .osm.pbf。 */
-    private static File writeOsmPbf(Path datapath) throws Exception {
+    static File writeOsmPbf(Path datapath) throws Exception {
         Path folder = Files.createDirectories(datapath.resolve("source").resolve("osm.pbf"));
         File file = folder.resolve("demo.osm.pbf").toFile();
         Osmformat.StringTable strings = Osmformat.StringTable.newBuilder()
@@ -328,11 +328,11 @@ public class PlanetilerTileGeneratorTest {
         return file;
     }
 
-    private static AppConfig config(Path datapath) throws Exception {
+    static AppConfig config(Path datapath) throws Exception {
         return config(datapath, 10);
     }
 
-    private static AppConfig config(Path datapath, int maxzoom) throws Exception {
+    static AppConfig config(Path datapath, int maxzoom) throws Exception {
         Constructor<AppConfig> constructor = AppConfig.class.getDeclaredConstructor();
         constructor.setAccessible(true);
         AppConfig config = constructor.newInstance();

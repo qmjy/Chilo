@@ -442,12 +442,11 @@ public class MapServerTilesetsRestController extends BaseController {
 
         // mbtiles 里的 MVT 通常已是 gzip 压缩的，直接透传压缩字节并声明 Content-Encoding，
         // 避免「先解压再让 Tomcat 二次 gzip」带来的 CPU 开销与传输膨胀。
+        AbstractTile tileModel = mapServerDataCenter.getTilesFileModel(tileset);
+        boolean compressed = tileModel != null && tileModel.isGzip();
         Optional<byte[]> pbfBytes = getRawPbfOfMvtBytes(tileset, z, x, y);
         if (pbfBytes.isPresent()) {
-            byte[] bytes = pbfBytes.get();
-            AbstractTile tileModel = mapServerDataCenter.getTilesFileModel(tileset);
-            boolean compressed = tileModel != null && tileModel.isGzip();
-            return wrapResponse(bytes, MediaType.APPLICATION_PROTOBUF, compressed ? "gzip" : null);
+            return wrapResponse(pbfBytes.get(), MediaType.APPLICATION_PROTOBUF, compressed ? "gzip" : null);
         }
 
         Optional<byte[]> fallback = getPbfOfMvtBytes(tileset, z, x, y);

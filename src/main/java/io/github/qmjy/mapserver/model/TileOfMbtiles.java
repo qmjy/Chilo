@@ -2,7 +2,6 @@ package io.github.qmjy.mapserver.model;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.zaxxer.hikari.HikariDataSource;
 import io.github.qmjy.mapserver.spec.mapbox.TileJSONV3;
 import io.github.qmjy.mapserver.spec.mapbox.VectorLayer;
 import io.github.qmjy.mapserver.util.IOUtils;
@@ -15,11 +14,11 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import javax.sql.DataSource;
 import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @EqualsAndHashCode(callSuper = true)
 @Data
@@ -27,6 +26,9 @@ import java.util.Map;
 public class TileOfMbtiles extends AbstractTile {
 
     private JdbcTemplate jdbcTemplate;
+
+    @EqualsAndHashCode.Exclude
+    private final AtomicBoolean released = new AtomicBoolean(false);
 
     public TileOfMbtiles(File file) {
         super(file.getAbsolutePath());
@@ -163,23 +165,37 @@ public class TileOfMbtiles extends AbstractTile {
         }
     }
 
+    /**
+     * 返回当前可用的 JdbcTemplate；若底层连接池已被外部关闭，则自动重建，
+     * 避免预览请求因失效连接持续报错。
+     */
+    public synchronized JdbcTemplate ensureJdbcTemplate() {
+        if (jdbcTemplate != null && JdbcUtils.getInstance().isUsable(jdbcTemplate)) {
+            return jdbcTemplate;
+        }
+        JdbcTemplate previous = jdbcTemplate;
+        this.jdbcTemplate = JdbcUtils.getInstance().getJdbcTemplate(filePath);
+        if (previous != null) {
+            JdbcUtils.getInstance().releaseJdbcTemplate(previous, filePath);
+        }
+        return jdbcTemplate;
+    }
+
     @Override
     public boolean releaseResource() {
-        if (jdbcTemplate == null) {
+        if (!released.compareAndSet(false, true) || jdbcTemplate == null) {
             return true;
         }
+        JdbcTemplate jdbc = jdbcTemplate;
+        this.jdbcTemplate = null;
         try {
             //执行检查点操作，将所有WAL内容写入主数据库文件
-            jdbcTemplate.execute("PRAGMA wal_checkpoint(FULL)");
+            jdbc.execute("PRAGMA wal_checkpoint(FULL)");
         } catch (DataAccessException ignored) {
             // 只读连接或无 WAL 文件时该指令会失败，不影响释放
         }
-        DataSource dataSource = jdbcTemplate.getDataSource();
-        if (dataSource instanceof HikariDataSource hikariDataSource) {
-            hikariDataSource.close();
-        }
-        // 同步清理 JdbcUtils 静态缓存，否则重新切片同名文件时会复用指向旧文件句柄的连接
-        JdbcUtils.getInstance().releaseJdbcTemplate(jdbcTemplate, new File(filePath).getName());
+        // 只归还自己持有的引用；若多个模型共享同一连接池，最后一个释放时才真正关闭
+        JdbcUtils.getInstance().releaseJdbcTemplate(jdbc, filePath);
         return true;
     }
 

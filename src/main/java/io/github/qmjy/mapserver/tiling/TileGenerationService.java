@@ -206,14 +206,16 @@ public class TileGenerationService implements ApplicationRunner {
         long start = System.currentTimeMillis();
         statuses.put(name, status(source, State.RUNNING, null, start, datapath));
         try {
-            // Windows 下被 JDBC 持有的 mbtiles 无法覆盖，先释放再切片；成功后由 SPI 重新登记
-            dataCenter.releaseDataSource(source.output(datapath).getName());
+            // Windows 下被 JDBC 持有的 mbtiles 无法覆盖，先释放并屏蔽增量扫描重新加载旧文件；
+            // 成功后由 SPI 重新登记新产物并自动解除屏蔽。
+            dataCenter.suppressUntilRegistered(source.output(datapath).getName());
             File output = PlanetilerTileGenerator.generate(source, datapath, appConfig);
             registerOutput(output);
             statuses.put(name, status(source, State.DONE, null, start, datapath));
         } catch (Throwable t) {
             // 必须捕获 Throwable：依赖缺失（NoClassDefFoundError）、内存不足（OutOfMemoryError）等
             // 属于 Error 而非 Exception，若漏捕会导致 pending 被清理但状态永久停在 RUNNING。
+            dataCenter.clearSuppression(source.output(datapath).getName());
             String detail = failureDetail(t);
             LOGGER.error("切片失败 [{}]：{}", name, detail, t);
             statuses.put(name, status(source, State.FAILED, detail, start, datapath));
@@ -238,7 +240,9 @@ public class TileGenerationService implements ApplicationRunner {
     private void registerOutput(File output) {
         try {
             dataCenter.releaseDataSource(output.getName());
-            if (!dataCenter.loadDataSource(output)) {
+            // 解除重建期间的临时屏蔽，否则 loadDataSource 会因屏蔽标记直接返回 false
+            dataCenter.clearSuppression(output.getName());
+            if (dataCenter.getDataSource(output.getName()).isEmpty() && !dataCenter.loadDataSource(output)) {
                 LOGGER.warn("切片产物已生成但未能登记为瓦片集：{}", output.getName());
             }
         } catch (RuntimeException e) {

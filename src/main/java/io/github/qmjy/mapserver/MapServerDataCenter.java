@@ -57,24 +57,32 @@ public class MapServerDataCenter {
      * 瓦片数据库文件模型
      */
     @Getter
-    private final Map<String, AbstractTile> tilesMap = new HashMap<>();
+    private final Map<String, AbstractTile> tilesMap = new ConcurrentHashMap<>();
     /**
      * 不会再被加载的文件列表
      */
-    private final Set<String> removedTiles = new HashSet<>();
+    private final Set<String> removedTiles = ConcurrentHashMap.newKeySet();
 
+    /**
+     * 重建期间暂时屏蔽的文件名；与「永久失效文件」{@link #removedTiles} 分开，
+     * 避免产物生成后无法登记。
+     */
+    private final Set<String> rebuilding = ConcurrentHashMap.newKeySet();
+
+    /** 按文件名加锁，保证「去重检查 → SPI 打开 → 登记」与释放操作互斥。 */
+    private final Map<String, Object> dataSourceLocks = new ConcurrentHashMap<>();
 
     /**
      * 由 GeoTools SPI 工厂创建的要素数据源（shapefile / gpkg / geojson）。
      * 按 {@code DataAccess#dispose()} 约定，在应用关闭时统一释放。
      */
-    private final Map<String, DataStore> shpDataStores = new HashMap<>();
+    private final Map<String, DataStore> shpDataStores = new ConcurrentHashMap<>();
 
     /**
      * 由 SPI 发现并接管的全部数据源句柄（含 osm.pbf 这类不产生 DataStore 的格式）。
      */
     @Getter
-    private final Map<String, DataSourceHandle> dataSources = new HashMap<>();
+    private final Map<String, DataSourceHandle> dataSources = new ConcurrentHashMap<>();
 
     /**
      * 字体文件模型
@@ -122,19 +130,23 @@ public class MapServerDataCenter {
      */
     public boolean loadDataSource(File file) {
         String name = file.getName();
-        // 去重必须早于 SPI 打开：瓦片包模型在构造函数里就会打印日志并解析包内元数据，
-        // 若等到 registerDataSource() 再判断，定时扫描的每一轮都会重复加载后立即丢弃。
-        if (tilesMap.containsKey(name) || dataSources.containsKey(name) || removedTiles.contains(name)) {
-            return false;
-        }
-        try {
-            return MapDataSourceFinder.getDataStore(file).map(this::registerDataSource).orElse(false);
-        } catch (IOException e) {
-            logger.error("SPI 数据源加载失败：{}，{}", name, e.getMessage());
-            return false;
-        } catch (RuntimeException e) {
-            logger.warn("SPI 数据源解析异常，已跳过：{}，{}", name, e.getMessage());
-            return false;
+        synchronized (lockFor(name)) {
+            // 去重必须早于 SPI 打开：瓦片包模型在构造函数里就会打印日志并解析包内元数据，
+            // 若等到 registerDataSource() 再判断，定时扫描的每一轮都会重复加载后立即丢弃。
+            // 同时按文件名加锁，避免切片重建与 10 秒增量扫描并发打开同一文件后互相释放连接。
+            if (tilesMap.containsKey(name) || dataSources.containsKey(name)
+                    || removedTiles.contains(name) || rebuilding.contains(name)) {
+                return false;
+            }
+            try {
+                return MapDataSourceFinder.getDataStore(file).map(this::registerDataSourceLocked).orElse(false);
+            } catch (IOException e) {
+                logger.error("SPI 数据源加载失败：{}，{}", name, e.getMessage());
+                return false;
+            } catch (RuntimeException e) {
+                logger.warn("SPI 数据源解析异常，已跳过：{}，{}", name, e.getMessage());
+                return false;
+            }
         }
     }
 
@@ -142,6 +154,15 @@ public class MapServerDataCenter {
      * 接管 SPI 句柄的所有权：瓦片包进 {@link #tilesMap}，GeoTools {@link DataStore} 进要素数据源表。
      */
     public boolean registerDataSource(DataSourceHandle handle) {
+        if (handle == null) {
+            return false;
+        }
+        synchronized (lockFor(handle.getName())) {
+            return registerDataSourceLocked(handle);
+        }
+    }
+
+    private boolean registerDataSourceLocked(DataSourceHandle handle) {
         if (handle == null || !handle.isValid()) {
             if (handle != null) {
                 handle.close();
@@ -155,6 +176,7 @@ public class MapServerDataCenter {
                 return false;
             }
             removedTiles.remove(name);
+            rebuilding.remove(name);
             tilesMap.put(name, handle.getTileModel().get());
         } else if (handle.getDataStore().isPresent()) {
             DataStore previous = shpDataStores.put(name, handle.getDataStore().get());
@@ -166,6 +188,10 @@ public class MapServerDataCenter {
         dataSources.put(name, handle);
         logger.info("SPI 数据源已加载 [{}]：{}", handle.getKind().getFormat(), name);
         return true;
+    }
+
+    private Object lockFor(String name) {
+        return dataSourceLocks.computeIfAbsent(name, ignored -> new Object());
     }
 
     public void initJdbcTemplate(File mbtiles) {
@@ -208,8 +234,10 @@ public class MapServerDataCenter {
      * @param tpk tpk 文件
      */
     public void indexTpk(File tpk) {
-        if (tilesMap.containsKey(tpk.getName()) || removedTiles.contains(tpk.getName())) {
-            return;
+        synchronized (lockFor(tpk.getName())) {
+            if (tilesMap.containsKey(tpk.getName()) || removedTiles.contains(tpk.getName())) {
+                return;
+            }
         }
         logger.info("Try to load tile of tpk: {}", tpk.getName());
         if (!loadDataSource(tpk)) {
@@ -544,32 +572,58 @@ public class MapServerDataCenter {
         if (StringUtils.hasLength(fileName)) {
             AbstractTile model = tilesMap.get(fileName);
             if (model instanceof TileOfMbtiles m) {
-                return Optional.of(m.getJdbcTemplate());
+                JdbcTemplate jdbcTemplate = m.ensureJdbcTemplate();
+                return jdbcTemplate == null ? Optional.empty() : Optional.of(jdbcTemplate);
             }
         }
         return Optional.empty();
     }
 
     public void releaseDataSource(String fileName) {
-        // SPI 句柄已被数据中心接管，这里同步移除登记并释放要素数据源，避免留下失效引用
-        DataSourceHandle handle = dataSources.remove(fileName);
-        if (handle != null) {
-            handle.getDataStore().ifPresent(store -> {
-                shpDataStores.remove(fileName, store);
-                store.dispose();
-            });
+        if (!StringUtils.hasLength(fileName)) {
+            return;
         }
-        if (fileName.endsWith(AppConfig.FILE_EXTENSION_NAME_MBTILES)) {
-            if (StringUtils.hasLength(fileName) && tilesMap.containsKey(fileName)) {
+        synchronized (lockFor(fileName)) {
+            // SPI 句柄已被数据中心接管，这里同步移除登记并释放要素数据源，避免留下失效引用
+            DataSourceHandle handle = dataSources.remove(fileName);
+            if (handle != null) {
+                handle.getDataStore().ifPresent(store -> {
+                    shpDataStores.remove(fileName, store);
+                    store.dispose();
+                });
+            }
+            if (fileName.endsWith(AppConfig.FILE_EXTENSION_NAME_MBTILES)
+                    || fileName.endsWith(AppConfig.FILE_EXTENSION_NAME_TPK)
+                    || fileName.endsWith(AppConfig.FILE_EXTENSION_NAME_TPKX)
+                    || fileName.endsWith(AppConfig.FILE_EXTENSION_NAME_VTPK)) {
                 AbstractTile tileSource = tilesMap.remove(fileName);
-                tileSource.releaseResource();
+                if (tileSource != null) {
+                    tileSource.releaseResource();
+                }
             }
         }
+    }
 
-        if (fileName.endsWith(AppConfig.FILE_EXTENSION_NAME_TPK) || fileName.endsWith(AppConfig.FILE_EXTENSION_NAME_TPKX) || fileName.endsWith(AppConfig.FILE_EXTENSION_NAME_VTPK)) {
-            if (StringUtils.hasLength(fileName) && tilesMap.containsKey(fileName)) {
-                AbstractTile tileSource = tilesMap.remove(fileName);
-                tileSource.releaseResource();
+    /**
+     * 重建同名瓦片集前调用：释放旧句柄并暂时屏蔽增量扫描，
+     * 避免旧文件重新被打开后锁住 Windows 文件句柄或继续对外提供陈旧瓦片。
+     * 成功登记新产物时会自动解除屏蔽；失败时需调用 {@link #clearSuppression(String)}。
+     */
+    public void suppressUntilRegistered(String fileName) {
+        if (!StringUtils.hasLength(fileName)) {
+            return;
+        }
+        synchronized (lockFor(fileName)) {
+            releaseDataSource(fileName);
+            rebuilding.add(fileName);
+        }
+    }
+
+    /** 解除重建期间的临时屏蔽，使产物可以被正常登记。 */
+    public void clearSuppression(String fileName) {
+        if (StringUtils.hasLength(fileName)) {
+            synchronized (lockFor(fileName)) {
+                rebuilding.remove(fileName);
             }
         }
     }
