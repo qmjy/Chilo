@@ -12,6 +12,7 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import org.apache.commons.lang3.ArrayUtils;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
@@ -31,10 +32,19 @@ public class TileOfMbtiles extends AbstractTile {
         super(file.getAbsolutePath());
         this.fileLength = file.length();
         initJdbc(file);
-        if (loadMetadata()) {
-            countSize();
-            this.isGzip = isCompressed();
-            this.valid = true;
+        if (jdbcTemplate == null) {
+            return;
+        }
+        try {
+            if (loadMetadata()) {
+                countSize();
+                this.isGzip = isCompressed();
+                this.valid = true;
+            }
+        } catch (RuntimeException e) {
+            // 元数据解析失败时立即释放连接，否则 Windows 下会持续锁住这个文件
+            releaseResource();
+            throw e;
         }
     }
 
@@ -121,29 +131,55 @@ public class TileOfMbtiles extends AbstractTile {
 
     @Override
     public void countSize() {
-        String sql = "SELECT COUNT(*) AS count FROM tiles";
+        // Planetiler 生成的 mbtiles 用 tiles_shallow + tiles_data + VIEW tiles 去重存储，
+        // 直接对视图 COUNT(*) 会连带扫描 tiles_data；从浅表计数即可且结果完全一致。
+        String sql = hasTable("tiles_shallow") ? "SELECT COUNT(*) AS count FROM tiles_shallow"
+                : "SELECT COUNT(*) AS count FROM tiles";
         Map<String, Object> result = jdbcTemplate.queryForMap(sql);
         tilesCount = (int) result.get("count");
+    }
+
+    private boolean hasTable(String name) {
+        try {
+            Integer count = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?", Integer.class, name);
+            return count != null && count > 0;
+        } catch (DataAccessException e) {
+            return false;
+        }
     }
 
     @Override
     public boolean isCompressed() {
         String sql = "SELECT tile_data FROM tiles limit 1";
-        byte[] data = jdbcTemplate.queryForObject(sql, (rs, rowNum) -> rs.getBytes(1));
-        if (data == null || data.length < 2) {
+        try {
+            byte[] data = jdbcTemplate.queryForObject(sql, (rs, rowNum) -> rs.getBytes(1));
+            if (data == null || data.length < 2) {
+                return false;
+            }
+            return IOUtils.isGZIP(data);
+        } catch (EmptyResultDataAccessException e) {
             return false;
         }
-        return IOUtils.isGZIP(data);
     }
 
     @Override
     public boolean releaseResource() {
-        //执行检查点操作，将所有WAL内容写入主数据库文件
-        jdbcTemplate.execute("PRAGMA wal_checkpoint(FULL)");
+        if (jdbcTemplate == null) {
+            return true;
+        }
+        try {
+            //执行检查点操作，将所有WAL内容写入主数据库文件
+            jdbcTemplate.execute("PRAGMA wal_checkpoint(FULL)");
+        } catch (DataAccessException ignored) {
+            // 只读连接或无 WAL 文件时该指令会失败，不影响释放
+        }
         DataSource dataSource = jdbcTemplate.getDataSource();
         if (dataSource instanceof HikariDataSource hikariDataSource) {
             hikariDataSource.close();
         }
+        // 同步清理 JdbcUtils 静态缓存，否则重新切片同名文件时会复用指向旧文件句柄的连接
+        JdbcUtils.getInstance().releaseJdbcTemplate(jdbcTemplate, new File(filePath).getName());
         return true;
     }
 

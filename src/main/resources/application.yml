@@ -43,15 +43,6 @@ logging:
     #    org.springframework.web: trace
     org.springframework.web: info
 
-osmwrangle:
-  #Possible input formats: OSM_XML, OSM_PBF
-  inputFormat: OSM_PBF
-  #Default conversion mode: (in-memory) STREAM
-  mode: STREAM
-  mapping_file: /wrangle/Attribute_mapping.conf
-  tmpDir: /tmp
-  outputDir: /output
-
 # 数据存放目录：留空即可，由启动参数 --datapath=xxx / 环境变量 DATAPATH 注入；
 # 也可在此填写相对路径（如 ./data），但不要在仓库里写本机绝对路径。
 data-path: ${datapath:}
@@ -61,6 +52,20 @@ enable-default-tile: false
 enable-poi-extract-mvt: false
 # 启用路径规划
 enable-planning: false
+
+# source 目录数据源 → tilesets 目录 mbtiles 的自动切片（Planetiler + OpenMapTiles 图层协议）
+tilegen:
+  # 关闭后仍可通过 /api/tilegen 手动查看与触发
+  enabled: true
+  minzoom: 0
+  maxzoom: 14
+  # 0 表示使用保守默认线程（最多 4 个）；可按机器内存调大
+  threads: 0
+  # 切片在独立 JVM 子进程运行，此参数限定子进程 -Xmx（MB），默认 2048；
+  # 主服务堆不受切片影响，省级以上全量数据若子进程 OOM 可调大（如 4096）
+  max-heap-mb: 2048
+  # 增量扫描间隔（毫秒）：新放入 source 或被更新的源会自动重切
+  scan-interval-ms: 30000
 
 # 高德实时路况瓦片代理，详见 docs/proxy-traffic-tile.md
 chilo:

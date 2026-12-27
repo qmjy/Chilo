@@ -132,6 +132,9 @@ public class MapServerDataCenter {
         } catch (IOException e) {
             logger.error("SPI 数据源加载失败：{}，{}", name, e.getMessage());
             return false;
+        } catch (RuntimeException e) {
+            logger.warn("SPI 数据源解析异常，已跳过：{}，{}", name, e.getMessage());
+            return false;
         }
     }
 

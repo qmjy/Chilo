@@ -440,12 +440,37 @@ public class MapServerTilesetsRestController extends BaseController {
             return new ResponseEntity<>(HttpStatus.BAD_REQUEST);
         }
 
-        Optional<byte[]> pbfBytes = getPbfOfMvtBytes(tileset, z, x, y);
+        // mbtiles 里的 MVT 通常已是 gzip 压缩的，直接透传压缩字节并声明 Content-Encoding，
+        // 避免「先解压再让 Tomcat 二次 gzip」带来的 CPU 开销与传输膨胀。
+        Optional<byte[]> pbfBytes = getRawPbfOfMvtBytes(tileset, z, x, y);
         if (pbfBytes.isPresent()) {
             byte[] bytes = pbfBytes.get();
-            return wrapResponse(bytes, MediaType.APPLICATION_PROTOBUF);
-        } else {
-            return new ResponseEntity<>(HttpStatus.NOT_FOUND);
+            AbstractTile tileModel = mapServerDataCenter.getTilesFileModel(tileset);
+            boolean compressed = tileModel != null && tileModel.isGzip();
+            return wrapResponse(bytes, MediaType.APPLICATION_PROTOBUF, compressed ? "gzip" : null);
+        }
+
+        Optional<byte[]> fallback = getPbfOfMvtBytes(tileset, z, x, y);
+        return fallback.isPresent()
+                ? wrapResponse(fallback.get(), MediaType.APPLICATION_PROTOBUF)
+                : new ResponseEntity<>(HttpStatus.NOT_FOUND);
+    }
+
+    /** 读取 mbtiles 中未经解压的原始 tile_data，供 pbf 瓦片直出。 */
+    private Optional<byte[]> getRawPbfOfMvtBytes(String tileset, int z, int x, int y) {
+        if (!tileset.endsWith(AppConfig.FILE_EXTENSION_NAME_MBTILES)) {
+            return Optional.empty();
+        }
+        Optional<JdbcTemplate> jdbcTemplateOpt = mapServerDataCenter.getDataSource(tileset);
+        if (jdbcTemplateOpt.isEmpty()) {
+            return Optional.empty();
+        }
+        String sql = "SELECT tile_data FROM tiles WHERE zoom_level = " + z + " AND tile_column = " + x + " AND tile_row = " + y;
+        try {
+            byte[] value = jdbcTemplateOpt.get().queryForObject(sql, (rs, rowNum) -> rs.getBytes(1));
+            return value == null ? Optional.empty() : Optional.of(value);
+        } catch (EmptyResultDataAccessException e) {
+            return Optional.empty();
         }
     }
 
@@ -682,8 +707,16 @@ public class MapServerTilesetsRestController extends BaseController {
     }
 
     private ResponseEntity<ByteArrayResource> wrapResponse(byte[] data, @Nullable MediaType mediaType) {
+        return wrapResponse(data, mediaType, null);
+    }
+
+    private ResponseEntity<ByteArrayResource> wrapResponse(byte[] data, @Nullable MediaType mediaType,
+                                                           @Nullable String contentEncoding) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(mediaType);
+        if (contentEncoding != null) {
+            headers.set(HttpHeaders.CONTENT_ENCODING, contentEncoding);
+        }
         ByteArrayResource resource = new ByteArrayResource(data);
         return ResponseEntity.ok().headers(headers).contentLength(data.length).body(resource);
     }

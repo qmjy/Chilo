@@ -6,13 +6,13 @@
 > 寓意：将蜿蜒的江河道路比作“青罗带”，非常形象地描绘了地图上的线性要素，名字清新雅致，富有艺术感。
 
 青罗地图旨在提供地图服务能力，为私有化地图部署提供解决方案。  
-项目主要支持mbtiles、tpk/tpkx、vtpk格式的地图数据，项目启动后可以通过 http://localhost:10101/ 查看系统页面。
+项目主要支持mbtiles、tpk/tpkx、vtpk、shapefile、osm.pbf、gpkg格式的地图数据，数据主要以[OpenStreetMap](https://www.openstreetmap.org/)数据为主，项目启动后可以通过 http://localhost:10101/ 查看系统页面。
 
 ## 特性列表
 
 |           |      mbtiles       |        tpk         |       osm.pbf       |   OSMB(geojson)    |          osm.poi          |
 |:---------:|:------------------:|:------------------:|:------------------:|:------------------:|:-------------------------:|
-|   底图切片    | :white_check_mark: | :white_check_mark: |                    |                    |                           |
+|   底图切片    | :white_check_mark: | :white_check_mark: | :white_check_mark: |                    |                           |
 |   地理逆编码   |                    |                    |                    | :white_check_mark: |                           |
 |   路径规划    |                    |                    | :white_check_mark: |                    |                           |
 |   POI搜索   |                   |                    |                    |                    |   :white_check_mark:      |
@@ -27,6 +27,7 @@
 6. 支持图片像素坐标到地理经纬度坐标的地理信息校准（图片投影到地图上）；
 7. 新增地图工具：获取中心点坐标，瓦片网格等；
 8. 支持高德实时路况瓦片代理，可为离线底图叠加实时交通态势图层；
+9. 支持osm.opf/shapefile切片mbtiels。
 
 其他定制需求可通过提交[issue](https://github.com/qmjy/Chilo/issues)，欢迎反馈。
 
@@ -64,13 +65,6 @@ mvn test -Ddatapath="your data path"
 
 ## 资源结构
 
-> 本项目自带了WGS84(WKID=4326)、CGCS2000(WKID=4490)坐标系的Mapbox资源文件。
-
-- 行政区划服务需提供 GeoJSON 资源（`OSMB` 目录），也支持放在 `geojson` 目录；
-  `.geojson` 按后缀识别，`.json` 按 RFC 7946 顶层 `type` 嗅探识别，普通 JSON 不会被误登记为数据源；
-  OSM-Boundaries 输出的 `osm_id` / `admin_level` / `parents` 用于构建区划层级树，父级要素缺失时
-  只跳过该链路、不会中断服务启动；SPI 工厂会把要素归一到同一套 GeoTools `SimpleFeatureType`，
-  保证属性或几何类型逐要素变化时不会丢失后续要素。`OsmbGeoJsonLoadingTest` 为上述链路的看护用例；
 - 在运行本服务之前需要按照如下结构配置数据目录，然后通过“--datapath=xxx”的方式启动服务；
 - 字体库统一放在 `data/fonts`（fonts.html 页面上传也写入该目录）；
 
@@ -93,17 +87,19 @@ data
 │      world.json
 ├─poi
 │      xxx.osm.poi
-├─osm.pbf
-│      Chengdu.osm.pbf
-├─gpkg
-│      chengdu.gpkg
-├─tilesets
-│      Chengdu.mbtiles
-│      Chengdu.tpk
-├─geojson
-│      points.geojson
-└─OSMB
-       China.geojson
+├─source                     # 切片数据源目录（服务启动时与每 30 秒增量扫描）
+│  ├─China.geojson           # 行政区划边界：仅由 SPI 认领建区划索引，不参与切片
+│  ├─osm.pbf
+│  │      Chengdu.osm.pbf     → tilesets/Chengdu.mbtiles
+│  ├─shapefile
+│  │      roads.shp           → tilesets/roads.mbtiles
+│  │      roads.dbf / roads.shx / roads.prj
+│  │      chengdu/            # 也支持一套 shapefile 一个目录，输出 tilesets/chengdu.mbtiles
+│  └─gpkg
+│         chengdu.gpkg        → tilesets/chengdu.mbtiles
+└─tilesets                   # 瓦片服务目录，也是切片产物目录
+       Chengdu.mbtiles
+       Chengdu.tpk
 ```
 
 ## 资源
@@ -121,14 +117,27 @@ data
 
 参考：https://github.com/teamapps-org/maplibre-gl-styles
 
-> 当前项目已经整合部分主题样式到地图预览界面，可按需查看。
-> tpk / tpkx / vtpk 依据 [Esri/tile-package-spec](https://github.com/Esri/tile-package-spec) 与 [Esri/raster-tiles-compactcache](https://github.com/Esri/raster-tiles-compactcache) 开放规范解析，
-> 使用 JDK zip + GeoTools 读取 conf.xml / root.json 与 Compact Cache V1/V2 bundle，坐标系换算由 GeoTools 完成，支持X86和ARM架构。
-
-
 ### 资源下载
 
 数据获取可通过[issue](https://github.com/qmjy/Chilo/issues)反馈需求并留下联系方式，已经支持的数据服务地址，请参考[WIKI](https://github.com/qmjy/Chilo/wiki)介绍。
+
+
+### 说明
+
+- 支持的平台
+  - 操作系统：Windows、Linux、MacOS
+  - CPU架构：X86、ARM
+
+- 瓦片切片说明：
+  - 切片在独立 JVM 子进程中运行，主服务堆不受 Planetiler 内存占用影响；
+  - `application.yml` 中 `tilegen.max-heap-mb`（默认 2048）限定子进程 `-Xmx`，省级以上数据若日志出现 OOM 可调大（如 4096）；`tilegen.threads` 默认最多 4 个 worker；
+  - `tilegen.minzoom` / `tilegen.maxzoom` 默认 0～14，调低 maxzoom 可显著缩短切片时间并减小产物体积。
+
+- 瓦片切片常用接口：
+  - `GET /api/tilegen`（概览与任务状态）
+  - `GET /api/tilegen/sources`（数据集清单）、
+  - `POST /api/tilegen/scan`（立即扫描）、
+  - `POST /api/tilegen/{name}?force=true`（强制重建）。
 
 ### 社交媒体
 QQ群：[1005408393](https://qm.qq.com/q/12A9qSA33U)

@@ -79,21 +79,6 @@ public class AppConfig {
     @Value("${enable-default-tile}")
     private boolean enableDefaultTile;
 
-    @Value("${osmwrangle.inputFormat}")
-    private String inputFormat;
-
-    @Value("${osmwrangle.mode}")
-    private String mode;
-
-    @Value("${osmwrangle.mapping_file}")
-    private String mappingFile;
-
-    @Value("${osmwrangle.tmpDir}")
-    private String tmpDir;
-
-    @Value("${osmwrangle.outputDir}")
-    private String outputDir;
-
     /**
      * 从mvt的pbf提取poi数据
      */
@@ -105,6 +90,37 @@ public class AppConfig {
      */
     @Value("${enable-planning}")
     private boolean enablePlanning = false;
+
+    /**
+     * 是否自动把 {@code source} 下的数据源切成 OpenMapTiles 协议的 mbtiles。
+     */
+    @Value("${tilegen.enabled:false}")
+    private boolean enableTilegen = false;
+
+    /**
+     * 切片最小层级。
+     */
+    @Value("${tilegen.minzoom:0}")
+    private int tilegenMinzoom = 0;
+
+    /**
+     * 切片最大层级，OpenMapTiles 常用 14。
+     */
+    @Value("${tilegen.maxzoom:14}")
+    private int tilegenMaxzoom = 14;
+
+    /**
+     * planetiler 工作线程数，0 表示使用最多 4 线程的保守默认值（避免占满堆内存影响瓦片服务）。
+     */
+    @Value("${tilegen.threads:0}")
+    private int tilegenThreads = 0;
+
+    /**
+     * 切片子进程的 JVM 最大堆（MB），0 表示使用保守默认值 2048。
+     * Planetiler 在独立 JVM 中运行，主服务堆不受影响；更大的数据源可调大此值。
+     */
+    @Value("${tilegen.max-heap-mb:2048}")
+    private int tilegenMaxHeapMb = 2048;
 
     private AppConfig() {
     }

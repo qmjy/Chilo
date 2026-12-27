@@ -107,11 +107,11 @@ public class OsmbGeoJsonLoadingTest {
         }
     }
 
-    /** 启动扫描 OSMB 目录后，行政区划索引与层级树都应完整建立，接口可返回数据。 */
+    /** 启动扫描 source 目录后，行政区划索引与层级树都应完整建立，接口可返回数据。 */
     @Test
-    void osmbFolderBuildsAdministrativeDivisionTree(@TempDir Path datapath) throws Exception {
-        Path osmb = Files.createDirectories(datapath.resolve("OSMB"));
-        Files.writeString(osmb.resolve("boundaries.geojson"), osmbFixture());
+    void sourceDirectoryBuildsAdministrativeDivisionTree(@TempDir Path datapath) throws Exception {
+        Path source = Files.createDirectories(datapath.resolve("source"));
+        Files.writeString(source.resolve("boundaries.geojson"), osmbFixture());
 
         MapServerDataCenter center = new MapServerDataCenter();
         try {
@@ -145,8 +145,8 @@ public class OsmbGeoJsonLoadingTest {
                 feature(200, 4, "100", "省", "Province", true, POLYGON),
                 feature(300, 6, "200,100", "市", "City", true, MULTI_POLYGON),
                 feature(777, 8, "999,200,100", "孤区", "Orphan", false, POLYGON));
-        Path osmb = Files.createDirectories(datapath.resolve("OSMB"));
-        Files.writeString(osmb.resolve("partial.geojson"), json);
+        Path source = Files.createDirectories(datapath.resolve("source"));
+        Files.writeString(source.resolve("partial.geojson"), json);
 
         MapServerDataCenter center = new MapServerDataCenter();
         try {
@@ -168,8 +168,8 @@ public class OsmbGeoJsonLoadingTest {
         String json = collection(
                 feature(100, 2, "999", "国", "Country", true, POLYGON),
                 feature(200, 4, "998,999", "省", "Province", true, POLYGON));
-        Path osmb = Files.createDirectories(datapath.resolve("OSMB"));
-        Files.writeString(osmb.resolve("broken.geojson"), json);
+        Path source = Files.createDirectories(datapath.resolve("source"));
+        Files.writeString(source.resolve("broken.geojson"), json);
 
         MapServerDataCenter center = new MapServerDataCenter();
         try {
@@ -190,7 +190,8 @@ public class OsmbGeoJsonLoadingTest {
 
     /**
      * 真实数据集验收：{@code --datapath} 下 OSMB 目录里的任意 geojson，凡带 osm_id 的要素
-     * 都必须全部进入索引，且能构建出根节点。未配置 datapath 时自动跳过。
+     * 都必须全部进入索引，且能构建出根节点。本用例直接按文件走 SPI 链路，不依赖启动扫描的
+     * 旧版目录兼容；未配置 datapath 时自动跳过。
      */
     @Test
     void realOsmbBoundaryFileIsFullyIndexed() throws IOException {

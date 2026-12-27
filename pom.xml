@@ -55,12 +55,29 @@
     <properties>
         <java.version>21</java.version>
         <geotools.version>33.2</geotools.version>
+        <!-- 与 project 的 GeoTools 33.2 / Java 21 对齐：planetiler-core 0.9.2 内部正是 GeoTools 33.2 -->
+        <planetiler.version>0.9.2</planetiler.version>
+        <protobuf.version>4.32.1</protobuf.version>
+        <!-- Planetiler 0.9.2 要求 HPPC >= 0.10.0（checkDiskSpace 依赖 Accountable）；
+             GraphHopper 9.0-pre1 会先引入 0.8.1，默认仲裁会让 Planetiler 在 OSM 切片时 NoClassDefFoundError -->
+        <hppc.version>0.10.0</hppc.version>
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.encoding>UTF-8</maven.compiler.encoding>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- 统一 GraphHopper 与 Planetiler 共用的 HPPC，避免旧版本覆盖 Planetiler 所需的新 API -->
+            <dependency>
+                <groupId>com.carrotsearch</groupId>
+                <artifactId>hppc</artifactId>
+                <version>${hppc.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
 
     <dependencies>
         <dependency>
@@ -88,7 +105,14 @@
         <dependency>
             <groupId>org.xerial</groupId>
             <artifactId>sqlite-jdbc</artifactId>
-            <version>3.49.1.0</version>
+            <version>3.50.3.0</version>
+        </dependency>
+
+        <!-- planetiler 生成的 VectorTile protobuf 类与 mapbox-vector-tile-java 共用 runtime，显式对齐版本 -->
+        <dependency>
+            <groupId>com.google.protobuf</groupId>
+            <artifactId>protobuf-java</artifactId>
+            <version>${protobuf.version}</version>
         </dependency>
 
         <dependency>
@@ -200,12 +224,23 @@
             </exclusions>
         </dependency>
 
-
-        <!--        <dependency>-->
-        <!--            <groupId>com.onthegomap.planetiler</groupId>-->
-        <!--            <artifactId>planetiler-core</artifactId>-->
-        <!--            <version>0.7.0</version>-->
-        <!--        </dependency>-->
+        <!--
+            Planetiler：把 osm.pbf / shapefile / gpkg 切成 MBTiles（OpenMapTiles 图层协议）。
+            0.9.2 与本项目同为 Java 21 + GeoTools 33.2，避免 gt-shapefile 等 SPI 实现版本漂移。
+            log4j-slf4j2-impl 是 planetiler 独立运行时的 SLF4J 绑定，嵌入 Spring Boot 会与
+            logback 形成双绑定，必须排除；planetiler 自身只依赖 slf4j-api。
+        -->
+        <dependency>
+            <groupId>com.onthegomap.planetiler</groupId>
+            <artifactId>planetiler-core</artifactId>
+            <version>${planetiler.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.apache.logging.log4j</groupId>
+                    <artifactId>log4j-slf4j2-impl</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
 
         <!-- https://mvnrepository.com/artifact/org.openstreetmap.osmosis/osmosis-osm-binary -->
         <dependency>

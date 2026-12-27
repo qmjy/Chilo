@@ -20,6 +20,7 @@ import io.github.qmjy.mapserver.MapServerDataCenter;
 import io.github.qmjy.mapserver.data.DataSourceHandle;
 import io.github.qmjy.mapserver.data.MapDataSourceFinder;
 import io.github.qmjy.mapserver.service.AsyncService;
+import io.github.qmjy.mapserver.tiling.SourceLayout;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -29,20 +30,13 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.io.File;
-import java.io.IOException;
-import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.Set;
 
 @Component
 @Order(value = 1)
 public class DataSourceApplicationRunner implements ApplicationRunner {
     private static final Logger logger = LoggerFactory.getLogger(DataSourceApplicationRunner.class);
-
-    /** 数据目录下按 README 约定存放各类数据源的子目录。 */
-    private static final List<String> DATA_FOLDERS = List.of(
-            "tilesets", "gpkg", "osm.pbf", "shapefile", "geojson", "OSMB");
 
     private final AppConfig appConfig;
     private final AsyncService asyncService;
@@ -80,46 +74,55 @@ public class DataSourceApplicationRunner implements ApplicationRunner {
 
     /**
      * 按 GeoTools SPI 工厂声明的扩展名扫描数据目录，不再为每种格式写死 {@code endsWith} 分支。
+     *
+     * <p>扫描根目录由 {@link SourceLayout#scanRoots(File)} 统一给出：{@code source} 根目录、
+     * {@code source/osm.pbf}、{@code source/shapefile}、{@code source/gpkg} 及其二级目录，
+     * 外加瓦片产物目录 {@code tilesets}；旧版直接放在 datapath 下的格式目录不再扫描。</p>
      */
     private void wrapMapFile(File dataFolder) {
         Set<String> extensions = MapDataSourceFinder.getFileExtensions();
-        for (String folderName : DATA_FOLDERS) {
-            File folder = new File(dataFolder, folderName);
-            File[] files = folder.listFiles();
-            if (files == null) {
-                continue;
-            }
-            for (File file : files) {
-                if (file.isDirectory()) {
-                    // 松散式瓦片目录不是文件型 SPI 数据源，保留原有目录模型
-                    if ("tilesets".equals(folderName)) {
-                        dataCenter.initTilesOfDir(file);
+        try {
+            for (File folder : SourceLayout.scanRoots(dataFolder)) {
+                File[] files = folder.listFiles();
+                if (files == null) {
+                    continue;
+                }
+                for (File file : files) {
+                    if (file.isDirectory()) {
+                        // 松散式瓦片目录不是文件型 SPI 数据源，保留原有目录模型
+                        if (SourceLayout.TILESETS_FOLDER.equals(folder.getName())) {
+                            try {
+                                dataCenter.initTilesOfDir(file);
+                            } catch (RuntimeException e) {
+                                logger.warn("加载瓦片目录失败 {}：{}", file.getName(), e.getMessage());
+                            }
+                        }
+                        continue;
                     }
-                    continue;
+                    String name = file.getName().toLowerCase(Locale.ROOT);
+                    if (extensions.stream().noneMatch(name::endsWith)) {
+                        continue;
+                    }
+                    loadViaSpi(file);
                 }
-                String name = file.getName().toLowerCase(Locale.ROOT);
-                if (extensions.stream().noneMatch(name::endsWith)) {
-                    continue;
-                }
-                loadViaSpi(file);
             }
+        } finally {
+            dataCenter.setInitialized(true);
         }
-        dataCenter.setInitialized(true);
     }
 
+    /** 走数据中心的前置去重入口，避免多个扫描根出现同名文件时重复 SPI 打开。 */
     private void loadViaSpi(File file) {
         try {
-            Optional<DataSourceHandle> found = MapDataSourceFinder.getDataStore(file);
-            if (found.isEmpty()) {
+            if (!dataCenter.loadDataSource(file)) {
                 return;
             }
-            DataSourceHandle handle = found.get();
-            if (!dataCenter.registerDataSource(handle)) {
-                handle.close();
-                return;
+            DataSourceHandle handle = dataCenter.getDataSources().get(file.getName());
+            if (handle != null) {
+                afterLoaded(handle);
             }
-            afterLoaded(handle);
-        } catch (IOException e) {
+        } catch (RuntimeException e) {
+            // 单个损坏/不兼容的数据源不能中断整轮启动扫描，否则后续存量瓦片都不会出现在列表里
             logger.warn("跳过无法加载的数据源 {}：{}", file.getName(), e.getMessage());
         }
     }
