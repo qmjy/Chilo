@@ -19,14 +19,12 @@ package io.github.qmjy.mapserver.config;
 
 import lombok.Getter;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 
 
 @Getter
 @Component
-@ConfigurationProperties
 public class AppConfig {
 
     public static final String FILE_EXTENSION_NAME_MBTILES = ".mbtiles";
@@ -47,6 +45,10 @@ public class AppConfig {
     public static final String FILE_EXTENSION_NAME_SHP = ".shp";
     public static final String FILE_EXTENSION_NAME_PBF = ".pbf";
     public static final String FILE_EXTENSION_NAME_MVT = ".mvt";
+    /**
+     * 矢量瓦片（MVT）对外提供服务时的瓦片扩展名，用于 TileJSON 的 format 字段及瓦片 URI 拼接。
+     */
+    public static final String TILE_FORMAT_PBF = "pbf";
     public static final String FILE_EXTENSION_NAME_OSM_PBF = ".osm.pbf";
     public static final String FILE_EXTENSION_NAME_JSON = ".json";
     public static final String FILE_EXTENSION_NAME_GEOJSON = ".geojson";
@@ -62,32 +64,20 @@ public class AppConfig {
      */
     public static final MediaType IMAGE_WEBP = MediaType.valueOf("image/webp");
 
-    @Value("${spring.datasource.driver-class-name}")
-    private String driverClassName;
 
     /**
-     * 数据文件存放路径
+     * 数据文件存放路径。
+     *
+     * <p>支持三种等价配置方式，均不写入任何本机路径：
+     * {@code --datapath=xxx} / {@code --dataPath=xxx} / {@code --data-path=xxx} 启动参数，
+     * 或 application.yml 中的 {@code data-path} / {@code datapath} 配置项，
+     * 或环境变量 {@code DATAPATH}（Spring Boot relaxed binding）。</p>
      */
-    @Value("${data-path}")
+    @Value("${data-path:${datapath:}}")
     private String dataPath = "";
 
     @Value("${enable-default-tile}")
     private boolean enableDefaultTile;
-
-    @Value("${osmwrangle.inputFormat}")
-    private String inputFormat;
-
-    @Value("${osmwrangle.mode}")
-    private String mode;
-
-    @Value("${osmwrangle.mapping_file}")
-    private String mappingFile;
-
-    @Value("${osmwrangle.tmpDir}")
-    private String tmpDir;
-
-    @Value("${osmwrangle.outputDir}")
-    private String outputDir;
 
     /**
      * 从mvt的pbf提取poi数据
@@ -100,6 +90,37 @@ public class AppConfig {
      */
     @Value("${enable-planning}")
     private boolean enablePlanning = false;
+
+    /**
+     * 是否自动把 {@code source} 下的数据源切成 OpenMapTiles 协议的 mbtiles。
+     */
+    @Value("${tilegen.enabled:false}")
+    private boolean enableTilegen = false;
+
+    /**
+     * 切片最小层级。
+     */
+    @Value("${tilegen.minzoom:0}")
+    private int tilegenMinzoom = 0;
+
+    /**
+     * 切片最大层级，OpenMapTiles 常用 14。
+     */
+    @Value("${tilegen.maxzoom:14}")
+    private int tilegenMaxzoom = 14;
+
+    /**
+     * planetiler 工作线程数，0 表示使用最多 4 线程的保守默认值（避免占满堆内存影响瓦片服务）。
+     */
+    @Value("${tilegen.threads:0}")
+    private int tilegenThreads = 0;
+
+    /**
+     * 切片子进程的 JVM 最大堆（MB），0 表示使用保守默认值 2048。
+     * Planetiler 在独立 JVM 中运行，主服务堆不受影响；更大的数据源可调大此值。
+     */
+    @Value("${tilegen.max-heap-mb:2048}")
+    private int tilegenMaxHeapMb = 2048;
 
     private AppConfig() {
     }

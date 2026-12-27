@@ -3,9 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <title>青罗矢量预览</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <meta name="viewport" content="initial-scale=1,maximum-scale=1,user-scalable=no">
     <link href="/static/assets/maplibre-gl-js/v5.0.1/maplibre-gl.css" rel="stylesheet">
+    <!-- 样式切换控件：视觉规范对齐 MapLibre 原生按钮，右下角图标 + 卡片浮层 -->
+    <!-- ?v=... 是一次性 cache-buster：旧版 JS 可能被浏览器启发式缓存，
+         页面内联脚本已更新时会出现 "TileSource.metadataUrl is not a function"。
+         此后服务端对 /static/** 返回 Cache-Control: no-cache，无需再手工改版本号。 -->
+    <link id="chilo-style-switcher-css" href="/static/assets/chilo-style-switcher.css?v=20261214" rel="stylesheet">
+    <!-- 地图工具箱（与栅格预览页共用）：中心坐标 / 瓦片网格 / 定位 / 要素检查 -->
+    <link href="/static/assets/chilo-map-tools.css?v=20261214" rel="stylesheet">
     <script src="/static/assets/maplibre-gl-js/v5.0.1/maplibre-gl.js"></script>
+    <!-- 与 OpenLayers 预览页共用的 TileJSON 数据源描述 -->
+    <script src="/static/assets/chilo-tile-source.js?v=20261214"></script>
+    <script src="/static/assets/chilo-style-switcher.js?v=20261214"></script>
+    <script src="/static/assets/chilo-map-tools.js?v=20261214"></script>
     <style>
         body {
             margin: 0;
@@ -18,168 +30,398 @@
             bottom: 0;
             width: 100%;
         }
+
+        .maplibregl-ctrl-coord {
+            width: 320px;
+            position: relative;
+        }
+
+        .maplibregl-ctrl-coord input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 8px 36px 8px 34px;
+            border: none;
+            border-radius: 4px;
+            font-size: 14px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            color: #333;
+            outline: 1px solid #ccc;
+        }
+
+        .maplibregl-ctrl-coord input::placeholder {
+            color: #aaa;
+        }
+
+        .maplibregl-ctrl-coord input:focus {
+            box-shadow: inset 0 0 0 2px rgba(0, 125, 191, 0.5);
+        }
+
+        .maplibregl-ctrl-coord .coord-icon {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 16px;
+            pointer-events: none;
+        }
+
+        .maplibregl-ctrl-coord .coord-btn {
+            position: absolute;
+            right: 4px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 26px;
+            height: 26px;
+            border: none;
+            background: transparent;
+            border-radius: 3px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+
+        .maplibregl-ctrl-coord .coord-btn:hover {
+            background: rgba(0, 0, 0, 0.06);
+        }
+
+        .maplibregl-ctrl-coord .coord-btn svg {
+            width: 16px;
+            height: 16px;
+        }
+
+        .maplibregl-ctrl-coord-error {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            margin-top: 4px;
+            color: #d32f2f;
+            font-size: 12px;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            white-space: nowrap;
+        }
     </style>
 </head>
 
 <body>
+<div id="coord-panel" class="maplibregl-ctrl maplibregl-ctrl-coord">
+    <svg class="coord-icon" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M10 0C6.13 0 3 3.13 3 7c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5A2.5 2.5 0 1 1 10 4.5a2.5 2.5 0 0 1 0 5z" fill="#333"/>
+    </svg>
+    <input type="text" id="input-coord" placeholder="输入经纬度回车定位：116.397,39.908">
+    <button class="coord-btn" title="定位">
+        <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M8.5 14.5l-4 4L2 16l4-4L3 9h6l5-5 2 2-5 5v6l-3-1.5z" fill="#333"/>
+        </svg>
+    </button>
+    <span id="coord-error" class="maplibregl-ctrl-coord-error"></span>
+</div>
 <div id="map"></div>
 <script>
-    function showMap(tileName, scheme, result, style) {
-        const hostUrl = `${window.location.protocol}//${window.location.host}`
+    /*
+     * 统一矢量瓦片预览页。
+     *
+     * 原先由两个模板分别承载：
+     *   - maplibre-vector.html：mbtiles / vtpk / tpk 等打包格式，加载完整制图样式
+     *   - maplibre-pbf.html   ：带 metadata.json 的松散 pbf 瓦片目录，使用内置调试图层
+     * 这里按数据源类型自适应，两套渲染策略都保留；样式选择交给
+     * /static/assets/chilo-style-switcher.js（内置样式 + 7 款开源 OpenMapTiles 样式）。
+     */
+
+    /*
+     * TileJSON 解析（scheme / format / bounds / center / 初始视图）统一放在
+     * /static/assets/chilo-tile-source.js；OpenLayers 预览页复用同一份实现，
+     * 这样两个引擎请求的瓦片 URL 与 y 轴方向永远一致。
+     */
+    const TileSource = ChiloTileSource;
+    const getTileSourceProfile = TileSource.getProfile;
+
+    if (typeof TileSource.metadataUrl !== 'function' || typeof TileSource.vtpkStyleOptions !== 'function') {
+        // 浏览器 / 反向代理缓存了旧版 chilo-tile-source.js 时，给出可操作的提示，
+        // 而不是在下面的内联脚本里抛 "TileSource.metadataUrl is not a function"。
+        document.getElementById('map').innerHTML =
+            '<div style="padding:24px;font:14px sans-serif">chilo-tile-source.js 版本过旧，' +
+            '请强制刷新（Ctrl+F5）或清理本站缓存后重试。</div>';
+        throw new Error('chilo-tile-source.js 版本过旧，请强制刷新浏览器缓存');
+    }
+
+    function showMap(tileName, result, profile) {
+        const hostUrl = `${window.location.protocol}//${window.location.host}`;
+        // vtpk 的 /api/tilesets/{name}/tiles.json 会带上包内字体、雪碧图与原生样式的开放地址
+        const vtpkOptions = TileSource.vtpkStyleOptions(tileName, result);
+
+        const source = TileSource.buildSource(tileName, result, profile, hostUrl, {
+            // 原 maplibre-vector.html 传递 bounds，原 maplibre-pbf.html 不传
+            includeBounds: !profile.isDirectory
+        });
+        // 与 OpenLayers 预览页共用初始视图计算：优先 tiles.json 的 center，
+        // 避免先停在 [110,30] / z3（vtpk 低层级通常无瓦片）再延迟飞入造成的空白首屏
+        const initialView = TileSource.getInitialView(result, profile);
+
+        const glyphs = vtpkOptions.glyphs || `${hostUrl}/api/fonts/{fontstack}/{range}.pbf`;
+        const sprite = vtpkOptions.spriteUrl || `${hostUrl}/static/sprites/${profile.sprite}/sprite`;
         const map = new maplibregl.Map({
             container: 'map',
             attributionControl: false,
+            // 占位样式保留 source / glyphs / sprite，使叠加层在首次 style.load 时即可挂载；
+            // 随后由样式切换器 setStyle 成真正的制图样式（相机与 hash 由 setStyle 保留）
             style: {
                 "version": 8,
                 "name": "Chilo Map",
-                "sprite": `${hostUrl}/static/sprites/${style}/sprite`,
-                "glyphs": `${hostUrl}/api/fonts/{fontstack}/{range}.pbf`,
-                "sources": {
-                    "osm-tiles": {
-                        "scheme": scheme,
-                        "type": "vector",
-                        "tiles": [`${hostUrl}/api/tilesets/${tileName}/{z}/{x}/{y}.${result.format}`],
-                        "bounds": result.bounds,
-                        "minzoom": result.minzoom,
-                        "maxzoom": result.maxzoom,
-                        "attribution":
-                            "<a href='https://github.com/qmjy/Chilo'>github</a> | &copy; <a href='https://www.openstreetmap.org/copyright'>OpenStreetMap</a> contributors"
-                    }
-                },
+                "sprite": sprite,
+                "glyphs": glyphs,
+                "sources": {"osm-tiles": source},
                 "layers": []
             },
-            center: [110, 30],
-            zoom: 3,
+            center: initialView.center,
+            zoom: initialView.zoom,
             hash: true
         });
+        // 便于在浏览器控制台核对当前 style / source / 瓦片请求
+        window.chiloMap = map;
 
-        function addAdminBoundary(color) {
-            map.addSource('China', {
-                type: 'geojson',
-                data: '/static/ChinaProvince.geojson'
-            });
+        /**
+         * 行政边界叠加。
+         * 打包格式沿用原 vector 页的双层发光边界；目录型沿用原 pbf 页的单层 ChinaBounds。
+         * setStyle 会清空自定义 source / layer，所以每个 style.load 都要重新挂载，
+         * 这里逐层做存在性判断保证幂等。
+         */
+        let currentGlow = profile.boundaryColor;
 
-            map.addLayer({
-                id: 'blur-line',
-                type: 'line',
-                source: 'China',
-                paint: {
-                    "line-color": color,
-                    "line-width": 10,
-                    "line-blur": 6  //模糊效果
-                },
-            });
-
-            map.addLayer({
-                id: 'white-line',
-                type: 'line',
-                source: 'China',
-                paint: {
-                    "line-color": "white",
-                    "line-width": 2
-                },
-            });
-
-            map.addLayer({
-                id: 'Province',
-                type: 'symbol',
-                source: 'China',
-                layout: {
-                    'text-field': ['get', 'name'],
-                    'text-size': 12,
-                    "text-allow-overlap": false,
-                    "text-offset": [0, 0],
-                    "text-anchor": "center",
-                    "text-justify": "center",
-                    'text-font': ['Arial Unicode MS Regular'],
-                },
-                paint: {
-                    "text-halo-color": "#444444",
-                    "text-halo-width": 1,
-                    "text-color": '#FFFFFF'
-                },
-                visibility: 'visible'
-            });
-        }
-
-        function addLayers() {
-            //https://versatiles.org/overview.html
-            if (result.name === "Shortbread") {
-                const request = new XMLHttpRequest();
-                request.open("get", "/static/styles/VersaTiles.json");
-                request.send(null);
-                request.onload = function () {
-                    if (request.status === 200) {
-                        const layers = JSON.parse(request.responseText);
-                        layers.forEach(function (layer) {
-                            map.addLayer(layer);
-                        })
-                    }
-                    addAdminBoundary("#00263D")
-                }
-            } else {
-                const request = new XMLHttpRequest();
-                request.open("get", "/static/styles/blue.json");
-                request.send(null);
-                request.onload = function () {
-                    if (request.status === 200) {
-                        const layers = JSON.parse(request.responseText);
-                        layers.forEach(function (layer) {
-                            map.addLayer(layer);
-                        })
-                    }
-                    addAdminBoundary("#70CBFF")
-                }
+        function addAdminBoundary(color, layered) {
+            if (!map.getSource('China')) {
+                map.addSource('China', {
+                    type: 'geojson',
+                    data: '/static/ChinaProvince.geojson'
+                });
             }
-        }
 
-        map.on('load', async () => {
-            let image = await map.loadImage('/static/images/window.png');
-            map.addImage('window', image.data);
-
-            addLayers()
-
-            if (result.center) {
-                setTimeout(function () {
-                    const center = JSON.parse(result.center);
-                    map.flyTo({
-                        center: [center[0], center[1]],
-                        zoom: center[2],
-                        essential: true
+            if (layered) {
+                if (!map.getLayer('blur-line')) {
+                    map.addLayer({
+                        id: 'blur-line',
+                        type: 'line',
+                        source: 'China',
+                        paint: {
+                            "line-color": color,
+                            "line-width": 10,
+                            "line-blur": 6  //模糊效果
+                        },
                     });
-                }, 2000)
-            } else {
-                console.log("no center set!")
+                }
+                if (!map.getLayer('white-line')) {
+                    map.addLayer({
+                        id: 'white-line',
+                        type: 'line',
+                        source: 'China',
+                        paint: {
+                            "line-color": "white",
+                            "line-width": 2
+                        },
+                    });
+                }
+            } else if (!map.getLayer('ChinaBounds')) {
+                map.addLayer({
+                    id: 'ChinaBounds',
+                    type: 'line',
+                    source: 'China',
+                    paint: {
+                        "line-color": "hsl(202, 100%, 72%)",
+                        "line-opacity": 0.5,
+                        "line-width": 3,
+                    },
+                });
             }
+
+            if (!map.getLayer('Province')) {
+                map.addLayer({
+                    id: 'Province',
+                    type: 'symbol',
+                    source: 'China',
+                    layout: {
+                        'text-field': ['get', 'name'],
+                        'text-size': 12,
+                        "text-allow-overlap": false,
+                        "text-offset": [0, 0],
+                        "text-anchor": "center",
+                        "text-justify": "center",
+                        'text-font': ['Arial Unicode MS Regular'],
+                    },
+                    paint: {
+                        "text-halo-color": "#444444",
+                        "text-halo-width": 1,
+                        "text-color": '#FFFFFF'
+                    },
+                    visibility: 'visible'
+                });
+            }
+        }
+
+        function applyProvinceVisibility() {
+            if (!map.getLayer('Province')) {
+                return;
+            }
+            map.setLayoutProperty('Province', 'visibility', map.getZoom() > 10 ? 'none' : 'visible');
+        }
+
+        /** 原 vector 页会把 window.png 注入样式；图片缓存一次，切换样式后重新 addImage */
+        let windowImage = null;
+        let windowImagePending = false;
+        function ensureWindowImage() {
+            if (windowImage) {
+                if (!map.hasImage('window')) {
+                    map.addImage('window', windowImage);
+                }
+                return;
+            }
+            if (windowImagePending) {
+                return;
+            }
+            windowImagePending = true;
+            map.loadImage('/static/images/window.png')
+                .then(function (image) {
+                    windowImage = image && image.data;
+                    if (windowImage && !map.hasImage('window')) {
+                        map.addImage('window', windowImage);
+                    }
+                })
+                .catch(function (error) {
+                    console.warn('自定义图标加载失败:', error);
+                })
+                .finally(function () {
+                    windowImagePending = false;
+                });
+        }
+
+        /** 每次 style.load 重建叠加层；glow 随所选样式的明暗主题变化 */
+        function mountOverlays(entry) {
+            if (entry && entry.glow) {
+                currentGlow = entry.glow;
+            }
+            ensureWindowImage();
+            addAdminBoundary(currentGlow, !profile.isDirectory);
+            applyProvinceVisibility();
+        }
+
+        // 默认样式：vtpk 用包内 Esri 原生样式；目录型沿用内置调试图层；其余打包型按 schema 用 blue / VersaTiles
+        const defaultStyleId = vtpkOptions.defaultStyleId
+            || (profile.isDirectory ? 'debug' : (profile.isShortbread ? 'versatiles' : 'blue'));
+        ChiloStyleSwitcher.create({
+            map: map,
+            tilesetName: tileName,
+            data: result,
+            profile: profile,
+            source: source,
+            glyphs: glyphs,
+            schema: vtpkOptions.schema,
+            defaultStyleId: defaultStyleId,
+            extraStyles: vtpkOptions.extraStyles,
+            fontNames: vtpkOptions.fontNames,
+            onStyleLoad: mountOverlays
+        }).catch(function (error) {
+            // catalog / 字体接口异常时，至少保证页面不是空白
+            console.error('样式切换器初始化失败，回退到内置调试图层:', error);
+            map.setStyle({
+                version: 8,
+                name: 'Chilo Debug',
+                sprite: sprite,
+                glyphs: glyphs,
+                sources: {'osm-tiles': source},
+                layers: ChiloStyleSwitcher.DEBUG_LAYERS
+            }, {diff: false});
+            mountOverlays(null);
         });
 
-        map.on('zoom', function () {
-            if (map.getZoom() > 10) {
-                map.setLayoutProperty('Province', 'visibility', 'none');
-            } else {
-                map.setLayoutProperty('Province', 'visibility', 'visible');
-            }
+        map.on('load', function () {
+            mountOverlays(null);
         });
+
+        map.on('zoom', applyProvinceVisibility);
 
         map.addControl(new maplibregl.NavigationControl())
         map.addControl(new maplibregl.FullscreenControl())
         map.addControl(new maplibregl.ScaleControl())
+
+        /*
+         * 地图工具箱（原 /tools.html）：中心坐标实时显示 + 点击复制、瓦片网格、
+         * 地理定位、要素属性检查。与栅格预览页复用 chilo-map-tools.js。
+         * 这里刻意不搬 tools.html 的两个控件：
+         *   - MapLibreStyleSwitcherControl 加载外部在线样式，会 setStyle 覆盖本地瓦片源；
+         *     本页已有 ChiloStyleSwitcher 负责「本地瓦片 + 多种制图样式」切换。
+         *   - MaplibreInspect 进入检查模式时也 setStyle，会与样式切换器互相覆盖；
+         *     共享模块改用不改动 style 的 queryRenderedFeatures 弹窗查看要素属性。
+         * 因此工具条只做地图级控件，不参与样式管理，setStyle 后无需重新挂载。
+         */
+        ChiloMapTools.mount(map);
+
+        const coordPanel = document.getElementById('coord-panel');
+        map.getContainer().appendChild(coordPanel);
+        Object.assign(coordPanel.style, {
+            position: 'absolute',
+            top: '10px',
+            left: '10px',
+            zIndex: '2'
+        });
+
+        let currentMarker = null;
+        const inputCoord = document.getElementById('input-coord');
+        const coordError = document.getElementById('coord-error');
+        const coordBtn = coordPanel.querySelector('.coord-btn');
+
+        function flyToCoord() {
+            coordError.textContent = '';
+            const val = inputCoord.value.trim();
+            if (!val) {
+                coordError.textContent = '请输入经纬度';
+                return;
+            }
+            const parts = val.split(/[,，\s]+/);
+            if (parts.length !== 2) {
+                coordError.textContent = '格式: 经度,纬度';
+                return;
+            }
+            const lng = parseFloat(parts[0]);
+            const lat = parseFloat(parts[1]);
+            if (isNaN(lng) || isNaN(lat)) {
+                coordError.textContent = '请输入有效数字';
+                return;
+            }
+            if (lng < -180 || lng > 180 || lat < -90 || lat > 90) {
+                coordError.textContent = '经度-180~180,纬度-90~90';
+                return;
+            }
+            if (currentMarker) {
+                currentMarker.remove();
+            }
+            currentMarker = new maplibregl.Marker()
+                .setLngLat([lng, lat])
+                .setPopup(new maplibregl.Popup().setText(`${lng}, ${lat}`))
+                .addTo(map);
+            map.flyTo({
+                center: [lng, lat],
+                zoom: 14,
+                essential: true
+            });
+        }
+
+        inputCoord.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') flyToCoord();
+        });
+        coordBtn.addEventListener('click', flyToCoord);
     }
 
-
+    // pathname 天然不含 hash 与 query，兼容 hash:true 生成的 URL
     function getTilesetName() {
-        let url = window.location.href
-        if (url.indexOf("#") > 0) {
-            url = url.split("#")[0];
-        }
-        let strings = url.split("/");
-        return strings[strings.length - 1]
+        const path = window.location.pathname.split('#')[0];
+        return path.substring(path.lastIndexOf('/') + 1);
     }
 
     window.addEventListener("load", function () {
         const tilesetName = getTilesetName();
         document.title = `Maplibre矢量预览-${tilesetName}`;
-        fetch(`/api/tilesets/${tilesetName}/tiles.json`)
+        fetch(TileSource.metadataUrl(tilesetName))
             .then(response => {
                 if (!response.ok) {
                     throw new Error(`HTTP error! status: ${response.status}`);
@@ -187,7 +429,7 @@
                 return response.json();
             })
             .then(data => {
-                showMap(tilesetName, 'tms', data, data.name === "Shortbread" ? "versatiles" : "streets");
+                showMap(tilesetName, data, getTileSourceProfile(tilesetName, data));
             })
             .catch(error => {
                 console.error('Error:', error);

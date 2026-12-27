@@ -45,6 +45,15 @@ public class ExecutorConfig implements AsyncConfigurer {
     @Value("${async.executor.thread.name.prefix}")
     private String namePrefix;
 
+    /**
+     * 未指定 qualifier 的 {@code @Async} 也使用本项目配置的线程池，
+     * 否则 Spring 会退回到每次新建线程的默认执行器（日志里表现为 TaskExecutor-N 不断递增）。
+     */
+    @Override
+    public Executor getAsyncExecutor() {
+        return asyncServiceExecutor();
+    }
+
     @Bean("asyncServiceExecutor")
     public Executor asyncServiceExecutor() {
         logger.info("开启SpringBoot的线程池！");

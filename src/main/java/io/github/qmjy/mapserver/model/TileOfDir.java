@@ -1,8 +1,8 @@
 package io.github.qmjy.mapserver.model;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.github.qmjy.mapserver.spec.TileJSONV2;
-import io.github.qmjy.mapserver.spec.TileJSONV3;
+import io.github.qmjy.mapserver.spec.mapbox.TileJSONV2;
+import io.github.qmjy.mapserver.spec.mapbox.TileJSONV3;
 import io.github.qmjy.mapserver.util.IOUtils;
 import org.apache.commons.io.FileUtils;
 
@@ -49,6 +49,11 @@ public class TileOfDir extends AbstractTile {
     @Override
     public int getTileFileType() {
         return TILE_FILE_TYPE_OF_DIRECTORY;
+    }
+
+    @Override
+    public byte[] getTile(int zoom, int x, int y) {
+        return new byte[0];
     }
 
     @Override

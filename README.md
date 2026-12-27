@@ -1,18 +1,18 @@
 # 青罗地图
 
-![青罗地图](./logo_320x320.png)
+![青罗地图](assets/logo_320x320.png)
 
 > 出处：“青罗”化用韩愈诗句“江作青罗带，山如碧玉簪”，描绘山水之美。  
 > 寓意：将蜿蜒的江河道路比作“青罗带”，非常形象地描绘了地图上的线性要素，名字清新雅致，富有艺术感。
 
 青罗地图旨在提供地图服务能力，为私有化地图部署提供解决方案。  
-项目主要支持mbtiles、tpk格式的地图数据，项目启动后可以通过 http://localhost:10101/ 查看系统页面。
+项目主要支持mbtiles、tpk/tpkx、vtpk、shapefile、osm.pbf、gpkg格式的地图数据，数据主要以[OpenStreetMap](https://www.openstreetmap.org/)数据为主，项目启动后可以通过 http://localhost:10101/ 查看系统页面。
 
 ## 特性列表
 
 |           |      mbtiles       |        tpk         |       osm.pbf       |   OSMB(geojson)    |          osm.poi          |
 |:---------:|:------------------:|:------------------:|:------------------:|:------------------:|:-------------------------:|
-|   底图切片    | :white_check_mark: | :white_check_mark: |                    |                    |                           |
+|   底图切片    | :white_check_mark: | :white_check_mark: | :white_check_mark: |                    |                           |
 |   地理逆编码   |                    |                    |                    | :white_check_mark: |                           |
 |   路径规划    |                    |                    | :white_check_mark: |                    |                           |
 |   POI搜索   |                   |                    |                    |                    |   :white_check_mark:      |
@@ -26,6 +26,8 @@
 5. 支持工具能力：shapefile转geojson，支持mbtiles合并；
 6. 支持图片像素坐标到地理经纬度坐标的地理信息校准（图片投影到地图上）；
 7. 新增地图工具：获取中心点坐标，瓦片网格等；
+8. 支持高德实时路况瓦片代理，可为离线底图叠加实时交通态势图层；
+9. 支持osm.opf/shapefile切片mbtiels。
 
 其他定制需求可通过提交[issue](https://github.com/qmjy/Chilo/issues)，欢迎反馈。
 
@@ -37,10 +39,6 @@
 git clone git@github.com:qmjy/Chilo.git
 ```
 
-进入到代码目录执行命令编码源码：
-
-> 注意：如果您的目标运行环境为linux，则需要修改pom.xml中的javafx-graphics依赖的classifier为linux，并且确保目标操作系统安装有`mesa-libGL`组件。
-
 ```bash
 cd Chilo
 mvn clean package
@@ -50,26 +48,35 @@ mvn clean package
 
 ```bash
 cd target
-java -jar Chilo-xxx.jar --dataPath="your data path"
+java -jar Chilo-xxx.jar --datapath="your data path"
 ```
+
+数据目录也可写在 `application.yml` 的 `data-path`（或设置环境变量 `DATAPATH`）中；
+`--dataPath` / `--data-path` 为兼容别名，四种写法等价。
+
+运行测试时同样用 `--datapath` 注入数据目录（未注入时依赖真实数据的集成用例会自动跳过）：
+
+```bash
+mvn test -Ddatapath="your data path"
+```
+
+也可以把 `datapath=` 写进 `src/test/resources/chilo-test.local.properties`（已被 `.gitignore`
+忽略），仓库内的 `chilo-test.properties` 只是空值模板。
 
 ## 资源结构
 
-> 本项目自带了WGS84(WKID=4326)、CGCS2000(WKID=4490)坐标系的Mapbox资源文件。
-
-- 行政区划服务相关需需要包含一种资源文件：geojson；
-- 在运行本服务之前需要按照如下结构配置数据目录，然后通过“--dataPath=xxx”的方式启动服务；
-- mapbox最新版本不支持离线，可以使用[Maplibre](https://maplibre.org/)代替；
+- 在运行本服务之前需要按照如下结构配置数据目录，然后通过“--datapath=xxx”的方式启动服务；
+- 字体库统一放在 `data/fonts`（fonts.html 页面上传也写入该目录）；
 
 ```bash
 data
+├─fonts
+│  └─Arial Regular
+│         0-255.pbf
+│         15616-15871.pbf
+│         15872-16127.pbf
 ├─assets
 │  ├─others
-│  ├─fonts
-│  │  └─Arial Regular
-│  │         0-255.pbf
-│  │         15616-15871.pbf
-│  │         15872-16127.pbf
 │  └─sprites
 │     └─streets
 │            sprite.json
@@ -80,15 +87,19 @@ data
 │      world.json
 ├─poi
 │      xxx.osm.poi
-├─osm.pbf
-│      Chengdu.osm.pbf
-├─gpkg
-│      chengdu.gpkg
-├─tilesets
-│      Chengdu.mbtiles
-│      Chengdu.tpk
-└─OSMB
-       China.geojson
+├─source                     # 切片数据源目录（服务启动时与每 30 秒增量扫描）
+│  ├─China.geojson           # 行政区划边界：仅由 SPI 认领建区划索引，不参与切片
+│  ├─osm.pbf
+│  │      Chengdu.osm.pbf     → tilesets/Chengdu.mbtiles
+│  ├─shapefile
+│  │      roads.shp           → tilesets/roads.mbtiles
+│  │      roads.dbf / roads.shx / roads.prj
+│  │      chengdu/            # 也支持一套 shapefile 一个目录，输出 tilesets/chengdu.mbtiles
+│  └─gpkg
+│         chengdu.gpkg        → tilesets/chengdu.mbtiles
+└─tilesets                   # 瓦片服务目录，也是切片产物目录
+       Chengdu.mbtiles
+       Chengdu.tpk
 ```
 
 ## 资源
@@ -106,16 +117,27 @@ data
 
 参考：https://github.com/teamapps-org/maplibre-gl-styles
 
-#### 自定义颜色
-![](./screenshot/style-Custom.png)
-
-#### VersaTiles风格
-![](./screenshot/style-VersaTiles.png)
-
-
 ### 资源下载
 
 数据获取可通过[issue](https://github.com/qmjy/Chilo/issues)反馈需求并留下联系方式，已经支持的数据服务地址，请参考[WIKI](https://github.com/qmjy/Chilo/wiki)介绍。
+
+
+### 说明
+
+- 支持的平台
+  - 操作系统：Windows、Linux、MacOS
+  - CPU架构：X86、ARM
+
+- 瓦片切片说明：
+  - 切片在独立 JVM 子进程中运行，主服务堆不受 Planetiler 内存占用影响；
+  - `application.yml` 中 `tilegen.max-heap-mb`（默认 2048）限定子进程 `-Xmx`，省级以上数据若日志出现 OOM 可调大（如 4096）；`tilegen.threads` 默认最多 4 个 worker；
+  - `tilegen.minzoom` / `tilegen.maxzoom` 默认 0～14，调低 maxzoom 可显著缩短切片时间并减小产物体积。
+
+- 瓦片切片常用接口：
+  - `GET /api/tilegen`（概览与任务状态）
+  - `GET /api/tilegen/sources`（数据集清单）、
+  - `POST /api/tilegen/scan`（立即扫描）、
+  - `POST /api/tilegen/{name}?force=true`（强制重建）。
 
 ### 社交媒体
 QQ群：[1005408393](https://qm.qq.com/q/12A9qSA33U)

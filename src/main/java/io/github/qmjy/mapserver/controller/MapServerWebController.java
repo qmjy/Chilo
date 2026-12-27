@@ -20,12 +20,18 @@ import io.github.qmjy.mapserver.MapServerDataCenter;
 import io.github.qmjy.mapserver.config.AppConfig;
 import io.github.qmjy.mapserver.model.AbstractTile;
 import io.github.qmjy.mapserver.model.TilesViewModel;
-import io.github.qmjy.mapserver.spec.TileJSON;
+import io.github.qmjy.mapserver.spec.mapbox.TileJSON;
 import io.github.qmjy.mapserver.util.FileUtils;
 import io.github.qmjy.mapserver.util.SystemUtils;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.util.FileCopyUtils;
@@ -36,7 +42,13 @@ import org.springframework.web.bind.annotation.PathVariable;
 import java.io.File;
 import java.io.FileReader;
 import java.io.IOException;
-import java.util.*;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 
 /**
  * 系统主页
@@ -48,9 +60,9 @@ public class MapServerWebController extends BaseController {
     private final MapServerDataCenter mapServerDataCenter;
     private final AppConfig appConfig;
 
-    public MapServerWebController(AppConfig appConfig) {
+    public MapServerWebController(AppConfig appConfig, MapServerDataCenter mapServerDataCenter) {
         this.appConfig = appConfig;
-        this.mapServerDataCenter = MapServerDataCenter.getInstance();
+        this.mapServerDataCenter = mapServerDataCenter;
     }
 
 
@@ -100,6 +112,22 @@ public class MapServerWebController extends BaseController {
         return "tilesets";
     }
 
+    @GetMapping("/tile-service.html")
+    public String tileService() {
+        return "tile-service";
+    }
+
+    /** tpk、tpkx 可能是栅格也可能是矢量，按 TileJSON.format 选择预览模板。 */
+    private static boolean isRasterFormat(String format) {
+        if (format == null || format.isBlank()) {
+            return false;
+        }
+        return switch (format.toLowerCase(Locale.ROOT)) {
+            case "jpg", "jpeg", "png", "webp", "tif", "tiff" -> true;
+            default -> false;
+        };
+    }
+
     /**
      * 提供指定瓦片数据库的地图 Maplibre 预览页面
      *
@@ -122,13 +150,19 @@ public class MapServerWebController extends BaseController {
 
             return "pbf".equals(tileMetaData.getFormat()) ? "maplibre-vector" : "maplibre-raster";
         }
-        if (tileset.endsWith(AppConfig.FILE_EXTENSION_NAME_TPK)) {
+
+        if (tileset.endsWith(AppConfig.FILE_EXTENSION_NAME_VTPK)) {
+            model.addAttribute("tilesetName", tileset);
+            model.addAttribute("metaData", tileMetaData);
+            return "maplibre-vector";
+        }
+
+        if (tileset.endsWith(AppConfig.FILE_EXTENSION_NAME_TPK)
+                || tileset.endsWith(AppConfig.FILE_EXTENSION_NAME_TPKX)) {
             model.addAttribute("tilesetName", tileset);
             model.addAttribute("metaData", tileMetaData);
 
-            String format = tileMetaData.getFormat();
-            return "jpg".equals(format) || "jpeg".equals(format) || "png".equals(format) || "webp".equals(format) || "tif".equals(format)
-                    ? "maplibre-raster" : "maplibre-vector";
+            return isRasterFormat(tileMetaData.getFormat()) ? "maplibre-raster" : "maplibre-vector";
         } else {
             Optional<File> safeFileOfMetadataFile = FileUtils.getInstance(appConfig).getSafeFileOfMetadataFile(tileset);
             if (safeFileOfMetadataFile.isPresent()) {
@@ -139,7 +173,8 @@ public class MapServerWebController extends BaseController {
                 } catch (IOException e) {
                     throw new RuntimeException(e);
                 }
-                return "maplibre-pbf";
+                // 松散 pbf 目录与打包格式共用同一个矢量预览模板，由页面按数据源类型自适应
+                return "maplibre-vector";
             }
         }
         return "error";
@@ -167,6 +202,20 @@ public class MapServerWebController extends BaseController {
             model.addAttribute("metaData", tileMetaData);
 
             return "pbf".equals(tileMetaData.getFormat()) ? "openlayers-vector" : "openlayers-raster";
+        }
+
+        if (tileset.endsWith(AppConfig.FILE_EXTENSION_NAME_VTPK)) {
+            model.addAttribute("tilesetName", tileset);
+            model.addAttribute("metaData", mapServerDataCenter.getTileMetaData(tileset));
+            return "openlayers-vector";
+        }
+
+        if (tileset.endsWith(AppConfig.FILE_EXTENSION_NAME_TPK)
+                || tileset.endsWith(AppConfig.FILE_EXTENSION_NAME_TPKX)) {
+            model.addAttribute("tilesetName", tileset);
+            TileJSON tileMetaData = mapServerDataCenter.getTileMetaData(tileset);
+            model.addAttribute("metaData", tileMetaData);
+            return isRasterFormat(tileMetaData.getFormat()) ? "openlayers-raster" : "openlayers-vector";
         } else {
             Optional<File> safeFileOfMetadataFile = FileUtils.getInstance(appConfig).getSafeFileOfMetadataFile(tileset);
             if (safeFileOfMetadataFile.isPresent()) {
@@ -177,10 +226,63 @@ public class MapServerWebController extends BaseController {
                 } catch (IOException e) {
                     throw new RuntimeException(e);
                 }
-                return "openlayers-pbf";
+                // 原目录型瓦片专用模板为空文件，这里统一复用矢量预览页
+                return "openlayers-vector";
             }
         }
         return "error";
+    }
+
+    /**
+     * 映射dataPath/assets/下的多级文件为Web资源
+     *
+     * @param request HttpServletRequest
+     * @return 文件资源
+     */
+    @GetMapping("/assets/**")
+    public ResponseEntity<Resource> getFile(HttpServletRequest request) {
+        String path = request.getRequestURI().substring(1);
+        try {
+            Path filePath = Paths.get(appConfig.getDataPath()).resolve(path).normalize();
+            Resource resource = new UrlResource(filePath.toUri());
+            if (resource.exists() && resource.isReadable()) {
+                String contentType = getContentType(resource);
+                return ResponseEntity.ok()
+                        .contentType(MediaType.parseMediaType(contentType))
+                        .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + resource.getFilename() + "\"")
+                        .body(resource);
+            } else {
+                return ResponseEntity.notFound().build();
+            }
+        } catch (IOException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @NotNull
+    private static String getContentType(Resource resource) {
+        String contentType = "application/octet-stream";
+        String filename = resource.getFilename();
+        if (filename != null) {
+            if (filename.endsWith(".html") || filename.endsWith(".htm")) {
+                contentType = "text/html";
+            } else if (filename.endsWith(".css")) {
+                contentType = "text/css";
+            } else if (filename.endsWith(".js")) {
+                contentType = "application/javascript";
+            } else if (filename.endsWith(".json")) {
+                contentType = "application/json";
+            } else if (filename.endsWith(".png")) {
+                contentType = "image/png";
+            } else if (filename.endsWith(".jpg") || filename.endsWith(".jpeg")) {
+                contentType = "image/jpeg";
+            } else if (filename.endsWith(".gif")) {
+                contentType = "image/gif";
+            } else if (filename.endsWith(".svg")) {
+                contentType = "image/svg+xml";
+            }
+        }
+        return contentType;
     }
 
 
@@ -244,6 +346,8 @@ public class MapServerWebController extends BaseController {
         }
         return "styles";
     }
+
+
 
     private List<TilesViewModel> wrapThymeleafModel(File[] files) {
         List<TilesViewModel> dataList = new ArrayList<>();

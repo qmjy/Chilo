@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>青罗地图切片服务管理</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico">
+    <link rel="stylesheet" type="text/css" href="/static/css/page-background.css">
+    <style>
+        /* 极简重置 + 少量自定义 */
+        * {
+          margin: 0;
+          padding: 0;
+          box-sizing: border-box;
+        }
+
+        body {
+          background: #fafafa;
+          font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+          padding: 2rem 1.5rem;
+          color: #1e1e1e;
+          line-height: 1.5;
+          max-width: 1400px;
+          margin: 0 auto;
+        }
+
+        h1, h2, h3 {
+          font-weight: 400;
+          letter-spacing: 0.02em;
+        }
+
+        h1 {
+          font-size: 1.8rem;
+          border-bottom: 1px solid #d0d0d0;
+          padding-bottom: 0.5rem;
+          margin-bottom: 1.8rem;
+          font-weight: 350;
+        }
+
+        h2 {
+          font-size: 1.2rem;
+          margin-bottom: 0.8rem;
+          border-bottom: 1px solid #eaeaea;
+          padding-bottom: 0.3rem;
+          font-weight: 400;
+        }
+
+        h3 {
+          font-size: 1rem;
+          font-weight: 450;
+          margin-bottom: 0.4rem;
+        }
+
+        .grid-2col {
+          display: grid;
+          grid-template-columns: 1fr 1.2fr;
+          gap: 2rem;
+          margin-bottom: 2.5rem;
+        }
+
+        .panel {
+          background: white;
+          border: 1px solid #e0e0e0;
+          padding: 1.2rem 1.5rem 1.8rem;
+          box-shadow: 0 1px 2px rgba(0,0,0,0.02);
+        }
+
+        .panel-full {
+          grid-column: 1 / -1;
+        }
+
+        .upload-zone {
+          border: 1px dashed #aaa;
+          padding: 1.8rem 1rem;
+          text-align: center;
+          margin-bottom: 1.2rem;
+          background: #fcfcfc;
+        }
+
+        .upload-zone input[type="file"] {
+          display: block;
+          margin: 0.5rem auto 0;
+          font-size: 0.9rem;
+          max-width: 100%;
+        }
+
+        .file-hint {
+          font-size: 0.9rem;
+          color: #4a4a4a;
+          margin-top: 0.2rem;
+        }
+
+        .layer-list {
+          list-style: none;
+          margin-top: 0.2rem;
+        }
+
+        .layer-list li {
+          display: flex;
+          align-items: center;
+          padding: 0.4rem 0.2rem;
+          border-bottom: 1px solid #f0f0f0;
+          gap: 0.6rem;
+        }
+
+        .layer-list li:last-child {
+          border-bottom: none;
+        }
+
+        .layer-list input[type="checkbox"] {
+          width: 1.1rem;
+          height: 1.1rem;
+          accent-color: #2c2c2c;
+          cursor: pointer;
+          flex-shrink: 0;
+        }
+
+        .layer-name {
+          font-size: 0.95rem;
+        }
+
+        .layer-count {
+          margin-left: auto;
+          font-size: 0.8rem;
+          color: #666;
+          background: #efefef;
+          padding: 0.1rem 0.6rem;
+          border-radius: 12px;
+        }
+
+        .action-bar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 0.8rem 1.2rem;
+          margin: 1.2rem 0 0.4rem;
+          padding-top: 0.8rem;
+          border-top: 1px solid #ececec;
+        }
+
+        .action-bar button {
+          background: white;
+          border: 1px solid #222;
+          padding: 0.4rem 1.2rem;
+          font-size: 0.95rem;
+          cursor: pointer;
+          transition: background 0.1s;
+          color: #111;
+          letter-spacing: 0.3px;
+        }
+
+        .action-bar button:hover {
+          background: #f0f0f0;
+        }
+
+        .action-bar button:active {
+          background: #ddd;
+        }
+
+        .action-bar .btn-primary {
+          background: #1e1e1e;
+          border-color: #1e1e1e;
+          color: white;
+        }
+
+        .action-bar .btn-primary:hover {
+          background: #333;
+        }
+
+        .task-status-badge {
+          font-size: 0.85rem;
+          color: #2a5c2a;
+          background: #ecf7ec;
+          padding: 0.15rem 0.8rem;
+          border-radius: 20px;
+          display: inline-block;
+          border: 1px solid #b8d9b8;
+        }
+
+        .task-table {
+          width: 100%;
+          border-collapse: collapse;
+          font-size: 0.9rem;
+          margin-top: 0.4rem;
+        }
+
+        .task-table th {
+          text-align: left;
+          font-weight: 450;
+          padding: 0.6rem 0.3rem 0.4rem 0;
+          border-bottom: 1px solid #d0d0d0;
+          color: #222;
+        }
+
+        .task-table td {
+          padding: 0.7rem 0.3rem 0.7rem 0;
+          border-bottom: 1px solid #efefef;
+          vertical-align: middle;
+        }
+
+        .task-table tr:last-child td {
+          border-bottom: none;
+        }
+
+        .task-progress {
+          font-size: 0.85rem;
+          color: #1d4b1d;
+        }
+
+        .task-link {
+          color: #0a4b8c;
+          text-decoration: none;
+          border-bottom: 1px dotted #a0c0e0;
+        }
+
+        .task-link:hover {
+          border-bottom: 1px solid #0a4b8c;
+        }
+
+        .mono {
+          font-family: 'SF Mono', 'Menlo', monospace;
+          font-size: 0.85rem;
+          color: #2c2c2c;
+        }
+
+        .text-muted {
+          color: #666;
+          font-size: 0.9rem;
+        }
+
+        .mt-2 {
+          margin-top: 1rem;
+        }
+
+        .flex {
+          display: flex;
+          align-items: center;
+          gap: 0.8rem;
+          flex-wrap: wrap;
+        }
+
+        hr {
+          border: 0;
+          border-top: 1px solid #eaeaea;
+          margin: 0.5rem 0 1rem;
+        }
+
+        @media (max-width: 800px) {
+          .grid-2col {
+            grid-template-columns: 1fr;
+            gap: 1.2rem;
+          }
+          body {
+            padding: 1rem 0.8rem;
+          }
+        }
+    </style>
+</head>
+<body>
+
+<h1>🗺️ 青罗地图-Chilo Map · 切片工作台</h1>
+
+<div class="grid-2col">
+    <div class="panel">
+        <h2>📂 上传 GeoJSON</h2>
+        <div class="upload-zone">
+            <label for="geojsonFile" style="cursor: pointer; display: inline-block; background: #f3f3f3; padding: 0.3rem 1.2rem; border: 1px solid #ccc;">选择文件</label>
+            <input type="file" id="geojsonFile" accept=".geojson,.json" style="display: none;">
+            <div class="file-hint" id="fileStatus">未选择文件</div>
+        </div>
+
+        <h2>📋 图层列表</h2>
+        <div id="layerListContainer">
+            <ul class="layer-list" id="layerList"></ul>
+            <div class="text-muted" style="font-size:0.85rem; margin-top:0.2rem;" id="layerHint">上传GeoJSON文件后，将显示属性字段列表</div>
+        </div>
+    </div>
+
+    <!-- 右列：组合 + 创建任务 + 当前任务状态 -->
+    <div class="panel">
+        <h2>🧩 组合图层 · 创建任务</h2>
+        <div style="background:#f8f8f8; padding:0.8rem 1rem; border:1px solid #e8e8e8; margin-bottom:0.8rem;">
+            <div class="flex" style="justify-content: space-between;">
+                <span><strong>已选图层</strong> <span id="selectedCount" class="task-status-badge" style="background:#eaeaea; border-color:#ccc;">0 个</span></span>
+                <span style="font-size:0.9rem; color:#2c5c2c;">组合名称: <span id="compositeName">(未选择)</span></span>
+            </div>
+            <div style="font-size:0.9rem; margin:0.2rem 0 0.2rem;">
+                <span class="text-muted">组合后图层将包含所有选中要素</span>
+            </div>
+        </div>
+
+        <div class="action-bar">
+            <button id="composeBtn" class="btn-primary">📦 组合新图层</button>
+            <button id="createTaskBtn" class="btn-primary">⚡ 创建切片任务</button>
+            <span style="font-size:0.85rem; color:#444; margin-left:auto;" id="taskCreateStatus">就绪</span>
+        </div>
+
+        <!-- 当前任务进展（模拟） -->
+        <div style="margin-top: 1.2rem; border-top: 1px solid #ececec; padding-top: 0.8rem;">
+            <div class="flex" style="justify-content: space-between;">
+                <span><strong>当前任务</strong> <span class="task-status-badge" style="background:#e2f0e2;">处理中</span></span>
+                <span class="mono" style="font-size:0.85rem;">ID: task_240804_001</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:1rem; flex-wrap:wrap; margin-top:0.3rem;">
+                <span>进度: <span class="task-progress">64%</span></span>
+                <span style="color:#555;">瓦片: 1,284 / 2,000</span>
+                <span style="color:#555;">⏱️ 00:03:21</span>
+            </div>
+            <div style="background:#eaeaea; height:4px; width:100%; margin-top:0.4rem;">
+                <div style="background:#2a5c2a; width:64%; height:4px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 历史任务 & 运行结果 (全宽) -->
+<div class="panel panel-full">
+    <h2>📋 历史任务 · 运行结果</h2>
+    <table class="task-table">
+        <thead>
+        <tr>
+            <th>任务ID</th>
+            <th>组合图层</th>
+            <th>状态</th>
+            <th>耗时</th>
+            <th>瓦片数</th>
+            <th>瓦片访问地址</th>
+            <th>存储位置</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr>
+            <td><span class="mono">task_240804_001</span></td>
+            <td>road_buildings</td>
+            <td><span class="task-status-badge" style="background:#dff0df;">已完成</span></td>
+            <td>00:04:12</td>
+            <td>2,048</td>
+            <td><a href="#" class="task-link">/tiles/road_buildings/{z}/{x}/{y}.png</a></td>
+            <td><span class="mono">/data/tiles/road_buildings/</span></td>
+        </tr>
+        <tr>
+            <td><span class="mono">task_240803_005</span></td>
+            <td>water_vegetation</td>
+            <td><span class="task-status-badge" style="background:#f5f0e0;">已失败</span></td>
+            <td>00:01:03</td>
+            <td>—</td>
+            <td><span class="text-muted">—</span></td>
+            <td><span class="text-muted">—</span></td>
+        </tr>
+        <tr>
+            <td><span class="mono">task_240803_002</span></td>
+            <td>all_layers</td>
+            <td><span class="task-status-badge" style="background:#dff0df;">已完成</span></td>
+            <td>00:07:45</td>
+            <td>6,144</td>
+            <td><a href="#" class="task-link">/tiles/all_layers/{z}/{x}/{y}.png</a></td>
+            <td><span class="mono">/data/tiles/all_layers/</span></td>
+        </tr>
+        <tr>
+            <td><span class="mono">task_240802_011</span></td>
+            <td>buildings_only</td>
+            <td><span class="task-status-badge" style="background:#dff0df;">已完成</span></td>
+            <td>00:02:30</td>
+            <td>1,024</td>
+            <td><a href="#" class="task-link">/tiles/buildings_only/{z}/{x}/{y}.png</a></td>
+            <td><span class="mono">/data/tiles/buildings_only/</span></td>
+        </tr>
+        </tbody>
+    </table>
+    <div class="text-muted" style="margin-top:0.6rem; font-size:0.85rem;">共 4 条记录 · 瓦片访问地址为示例格式，实际运行后生成</div>
+</div>
+
+<script>
+    (function() {
+      // 极简交互：模拟上传、组合、创建任务、更新状态
+      const fileInput = document.getElementById('geojsonFile');
+      const fileStatus = document.getElementById('fileStatus');
+      const layerList = document.getElementById('layerList');
+      const selectedCount = document.getElementById('selectedCount');
+      const composeBtn = document.getElementById('composeBtn');
+      const createTaskBtn = document.getElementById('createTaskBtn');
+      const taskCreateStatus = document.getElementById('taskCreateStatus');
+      const compositeNameSpan = document.getElementById('compositeName');
+
+      // 辅助: 更新已选图层数量 & 组合名称
+      function updateSelectedInfo() {
+        const checkboxes = layerList.querySelectorAll('input[type="checkbox"]');
+        const checked = Array.from(checkboxes).filter(cb => cb.checked);
+        const count = checked.length;
+        selectedCount.textContent = count + ' 个';
+
+        // 组合名称: 取选中图层名称拼接 (仅演示)
+        if (count === 0) {
+          compositeNameSpan.textContent = '(未选择)';
+        } else {
+          const names = [];
+          checked.forEach(cb => {
+            const li = cb.closest('li');
+            if (li) {
+              const nameSpan = li.querySelector('.layer-name');
+              if (nameSpan) names.push(nameSpan.textContent.trim());
+            }
+          });
+          let base = names.join('_');
+          if (base.length > 30) base = base.slice(0, 28) + '…';
+          compositeNameSpan.textContent = base || 'combined_layer';
+        }
+      }
+
+      // 监听图层复选框变化
+      layerList.addEventListener('change', function(e) {
+        if (e.target && e.target.matches('input[type="checkbox"]')) {
+          updateSelectedInfo();
+        }
+      });
+
+      // 模拟上传文件
+      fileInput.addEventListener('change', function(e) {
+        const file = e.target.files[0];
+        if (!file) {
+          fileStatus.textContent = '未选择文件';
+          return;
+        }
+        fileStatus.textContent = '⏳ 上传中… ' + file.name + ' (' + (file.size/1024).toFixed(0) + ' KB)';
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        fetch('/inner/geojson/upload', {
+          method: 'POST',
+          body: formData
+        })
+        .then(function(resp) { return resp.json(); })
+        .then(function(result) {
+          if (result.code === 0 && result.data) {
+            var data = result.data;
+            fileStatus.textContent = '📄 ' + file.name + ' (' + (file.size/1024).toFixed(0) + ' KB)';
+
+            layerList.innerHTML = '';
+            var properties = data.properties || [];
+            var featureCount = data.featureCount || 0;
+
+            if (properties.length === 0) {
+              document.getElementById('layerHint').textContent = '该GeoJSON文件中未找到properties属性';
+              return;
+            }
+
+            document.getElementById('layerHint').textContent = '勾选属性字段，组合为新图层（共 ' + featureCount + ' 个要素，' + properties.length + ' 个属性）';
+
+            properties.forEach(function(prop) {
+              var li = document.createElement('li');
+              li.innerHTML =
+                '<input type="checkbox" checked>' +
+                '<span class="layer-name">' + prop + '</span>' +
+                '<span class="layer-count">' + featureCount + ' 要素</span>';
+              layerList.appendChild(li);
+            });
+            updateSelectedInfo();
+          } else {
+            fileStatus.textContent = '❌ 上传失败: ' + (result.msg || '未知错误');
+          }
+        })
+        .catch(function(err) {
+          fileStatus.textContent = '❌ 上传出错: ' + err.message;
+        });
+
+        fileInput.value = '';
+      });
+
+      // “组合新图层” 按钮
+      composeBtn.addEventListener('click', function() {
+        const checkboxes = layerList.querySelectorAll('input[type="checkbox"]:checked');
+        const count = checkboxes.length;
+        if (count === 0) {
+          taskCreateStatus.textContent = '⚠️ 请至少选择一个图层';
+          return;
+        }
+        updateSelectedInfo();
+        taskCreateStatus.textContent = '✅ 组合成功 (' + count + ' 个图层)';
+        setTimeout(() => {
+          taskCreateStatus.textContent = '就绪';
+        }, 1800);
+      });
+
+      // “创建切片任务” 按钮
+      createTaskBtn.addEventListener('click', function() {
+        const checkboxes = layerList.querySelectorAll('input[type="checkbox"]:checked');
+        if (checkboxes.length === 0) {
+          taskCreateStatus.textContent = '❌ 请先选择图层';
+          return;
+        }
+        taskCreateStatus.textContent = '⏳ 任务创建中…';
+        setTimeout(() => {
+          taskCreateStatus.textContent = '✅ 任务已创建 (task_240804_002)';
+          const progressSpan = document.querySelector('.task-progress');
+          if (progressSpan) progressSpan.textContent = '12%';
+          const tbody = document.querySelector('.task-table tbody');
+          if (tbody) {
+            const newRow = document.createElement('tr');
+            newRow.innerHTML = `
+              <td><span class="mono">task_240804_002</span></td>
+              <td>${compositeNameSpan.textContent}</td>
+              <td><span class="task-status-badge" style="background:#dff0df;">已完成</span></td>
+              <td>00:00:42</td>
+              <td>512</td>
+              <td><a href="#" class="task-link">/tiles/${compositeNameSpan.textContent}/{z}/{x}/{y}.png</a></td>
+              <td><span class="mono">/data/tiles/${compositeNameSpan.textContent}/</span></td>
+            `;
+            tbody.prepend(newRow);
+            while (tbody.children.length > 6) {
+              tbody.removeChild(tbody.lastChild);
+            }
+          }
+        }, 1200);
+      });
+
+      // 初始化计数
+      updateSelectedInfo();
+
+      // 点击上传区域触发file input
+      document.querySelector('.upload-zone label')?.addEventListener('click', function(e) {
+        e.preventDefault();
+        fileInput.click();
+      });
+
+    })();
+</script>
+</body>
+</html>

@@ -2,9 +2,8 @@ package io.github.qmjy.mapserver.model;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.zaxxer.hikari.HikariDataSource;
-import io.github.qmjy.mapserver.spec.TileJSONV3;
-import io.github.qmjy.mapserver.spec.VectorLayer;
+import io.github.qmjy.mapserver.spec.mapbox.TileJSONV3;
+import io.github.qmjy.mapserver.spec.mapbox.VectorLayer;
 import io.github.qmjy.mapserver.util.IOUtils;
 import io.github.qmjy.mapserver.util.JdbcUtils;
 import lombok.Data;
@@ -12,13 +11,14 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import org.apache.commons.lang3.ArrayUtils;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import javax.sql.DataSource;
 import java.io.File;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 @EqualsAndHashCode(callSuper = true)
 @Data
@@ -27,14 +27,26 @@ public class TileOfMbtiles extends AbstractTile {
 
     private JdbcTemplate jdbcTemplate;
 
-    public TileOfMbtiles(File file, String className) {
+    @EqualsAndHashCode.Exclude
+    private final AtomicBoolean released = new AtomicBoolean(false);
+
+    public TileOfMbtiles(File file) {
         super(file.getAbsolutePath());
         this.fileLength = file.length();
-        initJdbc(className, file);
-        if (loadMetadata()) {
-            countSize();
-            this.isGzip = isCompressed();
-            this.valid = true;
+        initJdbc(file);
+        if (jdbcTemplate == null) {
+            return;
+        }
+        try {
+            if (loadMetadata()) {
+                countSize();
+                this.isGzip = isCompressed();
+                this.valid = true;
+            }
+        } catch (RuntimeException e) {
+            // 元数据解析失败时立即释放连接，否则 Windows 下会持续锁住这个文件
+            releaseResource();
+            throw e;
         }
     }
 
@@ -115,34 +127,79 @@ public class TileOfMbtiles extends AbstractTile {
     }
 
     @Override
+    public byte[] getTile(int zoom, int x, int y) {
+        return new byte[0];
+    }
+
+    @Override
     public void countSize() {
-        String sql = "SELECT COUNT(*) AS count FROM tiles";
+        // Planetiler 生成的 mbtiles 用 tiles_shallow + tiles_data + VIEW tiles 去重存储，
+        // 直接对视图 COUNT(*) 会连带扫描 tiles_data；从浅表计数即可且结果完全一致。
+        String sql = hasTable("tiles_shallow") ? "SELECT COUNT(*) AS count FROM tiles_shallow"
+                : "SELECT COUNT(*) AS count FROM tiles";
         Map<String, Object> result = jdbcTemplate.queryForMap(sql);
         tilesCount = (int) result.get("count");
+    }
+
+    private boolean hasTable(String name) {
+        try {
+            Integer count = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=?", Integer.class, name);
+            return count != null && count > 0;
+        } catch (DataAccessException e) {
+            return false;
+        }
     }
 
     @Override
     public boolean isCompressed() {
         String sql = "SELECT tile_data FROM tiles limit 1";
-        byte[] data = jdbcTemplate.queryForObject(sql, (rs, rowNum) -> rs.getBytes(1));
-        if (data == null || data.length < 2) {
+        try {
+            byte[] data = jdbcTemplate.queryForObject(sql, (rs, rowNum) -> rs.getBytes(1));
+            if (data == null || data.length < 2) {
+                return false;
+            }
+            return IOUtils.isGZIP(data);
+        } catch (EmptyResultDataAccessException e) {
             return false;
         }
-        return IOUtils.isGZIP(data);
+    }
+
+    /**
+     * 返回当前可用的 JdbcTemplate；若底层连接池已被外部关闭，则自动重建，
+     * 避免预览请求因失效连接持续报错。
+     */
+    public synchronized JdbcTemplate ensureJdbcTemplate() {
+        if (jdbcTemplate != null && JdbcUtils.getInstance().isUsable(jdbcTemplate)) {
+            return jdbcTemplate;
+        }
+        JdbcTemplate previous = jdbcTemplate;
+        this.jdbcTemplate = JdbcUtils.getInstance().getJdbcTemplate(filePath);
+        if (previous != null) {
+            JdbcUtils.getInstance().releaseJdbcTemplate(previous, filePath);
+        }
+        return jdbcTemplate;
     }
 
     @Override
     public boolean releaseResource() {
-        //执行检查点操作，将所有WAL内容写入主数据库文件
-        jdbcTemplate.execute("PRAGMA wal_checkpoint(FULL)");
-        DataSource dataSource = jdbcTemplate.getDataSource();
-        if (dataSource instanceof HikariDataSource hikariDataSource) {
-            hikariDataSource.close();
+        if (!released.compareAndSet(false, true) || jdbcTemplate == null) {
+            return true;
         }
+        JdbcTemplate jdbc = jdbcTemplate;
+        this.jdbcTemplate = null;
+        try {
+            //执行检查点操作，将所有WAL内容写入主数据库文件
+            jdbc.execute("PRAGMA wal_checkpoint(FULL)");
+        } catch (DataAccessException ignored) {
+            // 只读连接或无 WAL 文件时该指令会失败，不影响释放
+        }
+        // 只归还自己持有的引用；若多个模型共享同一连接池，最后一个释放时才真正关闭
+        JdbcUtils.getInstance().releaseJdbcTemplate(jdbc, filePath);
         return true;
     }
 
-    private void initJdbc(String className, File file) {
-        this.jdbcTemplate = JdbcUtils.getInstance().getJdbcTemplate(className, file.getAbsolutePath());
+    private void initJdbc(File file) {
+        this.jdbcTemplate = JdbcUtils.getInstance().getJdbcTemplate(file.getAbsolutePath());
     }
 }

@@ -1,0 +1,34 @@
+/*
+ * 站点页面背景（仅供非地图展示页面引用）。
+ * logo.png 由 maven-resources-plugin 在构建时从工程根目录复制到 /static/。
+ */
+
+/* 让 body 成为层叠上下文：::before 会画在 body 背景之上、正文之下 */
+body {
+    position: relative;
+    z-index: 0;
+}
+
+/*
+ * 以浏览器可视区域为基准：容器固定为 50vw × 50vh，
+ * 图片用 contain 等比缩放完整放入，因此宽度不超过可视宽的 50%、
+ * 高度不超过可视高的 50%，且不会拉伸变形。
+ */
+body::before {
+    content: "";
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 50vw;
+    height: 50vh;
+    max-width: 50vw;
+    max-height: 50vh;
+    background-image: url("/static/logo.png");
+    background-repeat: no-repeat;
+    background-position: center center;
+    background-size: contain;
+    opacity: 0.15;
+    pointer-events: none;
+    z-index: -1;
+}

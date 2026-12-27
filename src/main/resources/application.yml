@@ -15,8 +15,6 @@ spring:
     suffix: .html
     encoding: UTF-8
     cache: false
-  datasource:
-    driver-class-name: org.sqlite.JDBC
   servlet:
     multipart:
       max-file-size: 1GB
@@ -37,25 +35,60 @@ async:
       name:
         prefix: qmjy-async-
 
+springdoc:
+  paths-to-match: /api/**
+
 logging:
   level:
     #    org.springframework.web: trace
     org.springframework.web: info
 
-osmwrangle:
-  #Possible input formats: OSM_XML, OSM_PBF
-  inputFormat: OSM_PBF
-  #Default conversion mode: (in-memory) STREAM
-  mode: STREAM
-  mapping_file: /wrangle/Attribute_mapping.conf
-  tmpDir: /tmp
-  outputDir: /output
-
-# 数据存放目录
-data-path:
+# 数据存放目录：留空即可，由启动参数 --datapath=xxx / 环境变量 DATAPATH 注入；
+# 也可在此填写相对路径（如 ./data），但不要在仓库里写本机绝对路径。
+data-path: ${datapath:}
 # 开启默认图片
 enable-default-tile: false
 # 从mvt的pbf提取poi数据
 enable-poi-extract-mvt: false
 # 启用路径规划
 enable-planning: false
+
+# source 目录数据源 → tilesets 目录 mbtiles 的自动切片（Planetiler + OpenMapTiles 图层协议）
+tilegen:
+  # 关闭后仍可通过 /api/tilegen 手动查看与触发
+  enabled: true
+  minzoom: 0
+  # 与 tilemaker config-openmaptiles.json 的 basezoom/maxzoom（14）一致。
+  # OpenMapTilesProfile 按 tilemaker process-openmaptiles.lua 在 building 图层写入数值型
+  # render_height / render_min_height，MapLibre 可直接用这两个属性渲染 3D 建筑。
+  maxzoom: 14
+  # 0 表示使用保守默认线程（最多 4 个）；可按机器内存调大
+  threads: 0
+  # 切片在独立 JVM 子进程运行，此参数限定子进程 -Xmx（MB），默认 2048；
+  # 主服务堆不受切片影响，省级以上全量数据若子进程 OOM 可调大（如 4096）
+  max-heap-mb: 2048
+  # 增量扫描间隔（毫秒）：新放入 source 或被更新的源会自动重切
+  scan-interval-ms: 30000
+
+# 高德实时路况瓦片代理，详见 docs/proxy-traffic-tile.md
+chilo:
+  proxy:
+    traffic:
+      # 是否启用 /api/proxy/traffictile
+      enabled: true
+      # 代理自身访问授权 Key（对应接口的 key 参数）；留空表示不鉴权，仅建议内网使用。
+      # 生产环境请通过环境变量 CHILO_PROXY_TRAFFIC_ACCESS_KEY 或启动参数注入，不要提交到仓库。
+      access-key: ""
+      # 高德 JS API 实时路况图层（AMap.TileLayer.Traffic）使用的栅格瓦片地址
+      upstream-url: https://tm.amap.com/trafficengine/mapabc/traffictile
+      # 实测可用的瓦片层级范围
+      min-zoom: 6
+      max-zoom: 18
+      connect-timeout: 3s
+      read-timeout: 5s
+      # 客户端缓存秒数（高德官方图层默认 180s 刷新，不建议超过该值）
+      cache-seconds: 120
+      # 用时间戳作为 t 参数，避免中间缓存返回过期路况；false 则使用官方示例固定值 t=1
+      cache-bust: true
+      referer: https://www.amap.com/
+      user-agent: Mozilla/5.0 (compatible; Chilo-MapServer/1.0; +https://github.com/qmjy/Chilo)
