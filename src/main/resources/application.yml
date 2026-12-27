@@ -58,6 +58,9 @@ tilegen:
   # 关闭后仍可通过 /api/tilegen 手动查看与触发
   enabled: true
   minzoom: 0
+  # 与 tilemaker config-openmaptiles.json 的 basezoom/maxzoom（14）一致。
+  # OpenMapTilesProfile 按 tilemaker process-openmaptiles.lua 在 building 图层写入数值型
+  # render_height / render_min_height，MapLibre 可直接用这两个属性渲染 3D 建筑。
   maxzoom: 14
   # 0 表示使用保守默认线程（最多 4 个）；可按机器内存调大
   threads: 0

@@ -26,6 +26,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * OpenMapTiles 图层协议（<a href="https://openmaptiles.org/schema">openmaptiles.org/schema</a>）的 Chilo 实现。
@@ -39,6 +41,10 @@ import java.util.Set;
  * <p>非 OSM 数据没有 OSM tag，因此先按常见属性名（{@code fclass}/{@code class}/{@code type}
  * 等）归一成 OSM 风格的键，再复用同一套图层映射；无法归类时按几何类型落到
  * {@code landuse} / {@code transportation} / {@code place} 图层，并保留原始属性。</p>
+ *
+ * <p>{@code building} 图层与 tilemaker 的 {@code process-openmaptiles.lua} 对齐：每个建筑物面
+ * 都写出数值型 {@code render_height} / {@code render_min_height}（米），缺省分别按 3.66 米/层与
+ * 0 米推导，使 MapLibre 的 {@code fill-extrusion-height} / {@code fill-extrusion-base} 可直接渲染 3D 建筑。</p>
  */
 public class OpenMapTilesProfile implements Profile {
 
@@ -97,6 +103,16 @@ public class OpenMapTilesProfile implements Profile {
             "theatre", "supermarket", "station", "airport", "bus_station", "place_of_worship",
             "toilets", "post_office", "townhall", "attraction", "viewpoint", "zoo", "stadium",
             "playground", "garden", "shop");
+
+    /** tilemaker {@code BUILDING_FLOOR_HEIGHT}：无 height 标签时每层按 3.66 米估算。 */
+    private static final double BUILDING_FLOOR_HEIGHT = 3.66;
+
+    /** tilemaker {@code aerowayBuildings}：这些机场设施按建筑物输出。 */
+    private static final Set<String> AEROWAY_BUILDINGS = Set.of("terminal", "gate", "tower");
+
+    /** 高度/层数字符串解析：支持数字、单位后缀（m / ft / 米 / 英尺）。 */
+    private static final Pattern HEIGHT_VALUE = Pattern.compile(
+            "^([+-]?\\d+(?:\\.\\d+)?)\\s*(m|meter|meters|metre|metres|米|ft|feet|英尺|')?$");
 
     /** 可从要素属性直接带到 OpenMapTiles 图层的属性名（仅保留规范字段，避免瓦片膨胀）。 */
     private static final Set<String> OUTPUT_ATTRS = Set.of(
@@ -196,12 +212,16 @@ public class OpenMapTilesProfile implements Profile {
                 attr(out, "name", name);
                 inherit(out, tags);
             }
-            if (building != null) {
+            if (building != null || (aeroway != null && AEROWAY_BUILDINGS.contains(aeroway)) || in(waterway, "dam")) {
                 FeatureCollector.Feature out = polygon(features, LAYER_BUILDING, 13);
-                attr(out, "render_height", str(tags, "height"));
-                attr(out, "render_min_height", str(tags, "min_height"));
                 attr(out, "colour", str(tags, "colour"));
                 inherit(out, tags);
+                // OpenMapTiles building.hide_3d：仅在显式标注时输出，避免瓦片膨胀
+                if (in(str(tags, "hide_3d"), "yes", "true", "1")) {
+                    out.setAttr("hide_3d", true);
+                }
+                // 数值型属性最后写入，覆盖源数据里可能存在的字符串 render_height / render_min_height
+                setBuildingHeightAttributes(out, tags);
             }
         }
 
@@ -354,6 +374,61 @@ public class OpenMapTilesProfile implements Profile {
         }
     }
 
+    /**
+     * 与 tilemaker {@code SetBuildingHeightAttributes} 对齐：为每个建筑物写出数值型
+     * {@code render_height} / {@code render_min_height}（米），供 MapLibre 3D 建筑直接消费。
+     *
+     * <p>顶部高度优先级：{@code height}（或已计算好的 {@code render_height}）>
+     * {@code building:levels} × 3.66 > 默认 3.66；
+     * 底部高度优先级：{@code min_height}（或 {@code render_min_height}）>
+     * {@code building:min_level} × 3.66 > 默认 0。当顶部低于底部时按 tilemaker 的做法修正倒置建筑。</p>
+     */
+    static void setBuildingHeightAttributes(FeatureCollector.Feature out, Map<String, Object> tags) {
+        Double height = firstNonNull(parseHeight(tags.get("height")), parseHeight(tags.get("render_height")));
+        Double minHeight = firstNonNull(parseHeight(tags.get("min_height")), parseHeight(tags.get("render_min_height")));
+        Double levels = parseHeight(tags.get("building:levels"));
+        Double minLevel = parseHeight(tags.get("building:min_level"));
+
+        double renderHeight = BUILDING_FLOOR_HEIGHT;
+        if (height != null || levels != null) {
+            renderHeight = height != null ? height : levels * BUILDING_FLOOR_HEIGHT;
+        }
+        double renderMinHeight = 0;
+        if (minHeight != null || minLevel != null) {
+            renderMinHeight = minHeight != null ? minHeight : minLevel * BUILDING_FLOOR_HEIGHT;
+        }
+        if (renderHeight < renderMinHeight) {
+            renderHeight += renderMinHeight;
+        }
+        out.setAttr("render_height", renderHeight);
+        out.setAttr("render_min_height", renderMinHeight);
+    }
+
+    /** 解析 OSM 高度/层数字段，兼容 {@code 15}、{@code 12.5 m}、{@code 50ft} 等写法。 */
+    private static Double parseHeight(Object value) {
+        if (value instanceof Number number) {
+            double parsed = number.doubleValue();
+            return Double.isFinite(parsed) ? parsed : null;
+        }
+        if (value == null) {
+            return null;
+        }
+        Matcher matcher = HEIGHT_VALUE.matcher(value.toString().trim().toLowerCase(Locale.ROOT));
+        if (!matcher.matches()) {
+            return null;
+        }
+        double parsed = Double.parseDouble(matcher.group(1));
+        String unit = matcher.group(2);
+        if (unit != null && (unit.equals("ft") || unit.equals("feet") || unit.equals("英尺") || unit.equals("'"))) {
+            parsed *= 0.3048;
+        }
+        return Double.isFinite(parsed) ? parsed : null;
+    }
+
+    private static <T> T firstNonNull(T first, T second) {
+        return first != null ? first : second;
+    }
+
     // ---------------------------------------------------------------- 属性归一
 
     /** shapefile / gpkg 的属性名统一小写，并把常见 {@code fclass}/{@code class} 值映射成 OSM 风格键。 */
@@ -366,9 +441,16 @@ public class OpenMapTilesProfile implements Profile {
         });
         String clazz = firstNonBlank(str(tags, "fclass"), str(tags, "class"), str(tags, "type"));
         if (clazz != null) {
-            String key = osmKeyFor(clazz);
-            if (key != null) {
-                tags.putIfAbsent(key, clazz);
+            boolean buildingLike = in(clazz, "building", "house", "apartments", "dormitory")
+                    || (in(clazz, "yes") && feature.getSourceLayer() != null
+                        && feature.getSourceLayer().toLowerCase(Locale.ROOT).contains("building"));
+            if (buildingLike) {
+                tags.putIfAbsent("building", "yes");
+            } else {
+                String key = osmKeyFor(clazz);
+                if (key != null) {
+                    tags.putIfAbsent(key, clazz);
+                }
             }
             tags.putIfAbsent("class", clazz);
         }

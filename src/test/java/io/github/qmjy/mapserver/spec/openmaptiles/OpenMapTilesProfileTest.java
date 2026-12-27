@@ -26,6 +26,7 @@ import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.Geometry;
 import org.locationtech.jts.geom.GeometryFactory;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -83,9 +84,90 @@ public class OpenMapTilesProfileTest {
         assertEquals(OpenMapTilesProfile.LAYER_PLACE, features.iterator().next().getLayer());
     }
 
+    @Test
+    void buildingAlwaysHasNumericRenderHeights() {
+        Map<String, Object> attrs = buildingAttrs(osmPolygon(Map.of("building", "yes")));
+        assertEquals(3.66, ((Number) attrs.get("render_height")).doubleValue(), 1e-9);
+        assertEquals(0.0, ((Number) attrs.get("render_min_height")).doubleValue(), 1e-9);
+        assertFalse(attrs.containsKey("hide_3d"));
+
+        Map<String, Object> hidden = buildingAttrs(osmPolygon(Map.of("building", "yes", "hide_3d", "yes")));
+        assertEquals(Boolean.TRUE, hidden.get("hide_3d"));
+    }
+
+    @Test
+    void buildingHeightsFollowTilemakerPrecedenceAndFixUpsideDown() {
+        Map<String, Object> explicit = buildingAttrs(osmPolygon(Map.of(
+                "building", "yes", "height", "30", "min_height", "5",
+                "building:levels", "4", "building:min_level", "2")));
+        assertEquals(30.0, ((Number) explicit.get("render_height")).doubleValue(), 1e-9);
+        assertEquals(5.0, ((Number) explicit.get("render_min_height")).doubleValue(), 1e-9);
+
+        Map<String, Object> byLevels = buildingAttrs(osmPolygon(Map.of(
+                "building", "residential", "building:levels", "4", "building:min_level", "2")));
+        assertEquals(4 * 3.66, ((Number) byLevels.get("render_height")).doubleValue(), 1e-9);
+        assertEquals(2 * 3.66, ((Number) byLevels.get("render_min_height")).doubleValue(), 1e-9);
+
+        Map<String, Object> upsideDown = buildingAttrs(osmPolygon(Map.of(
+                "building", "yes", "height", "10", "min_height", "20")));
+        assertEquals(30.0, ((Number) upsideDown.get("render_height")).doubleValue(), 1e-9);
+        assertEquals(20.0, ((Number) upsideDown.get("render_min_height")).doubleValue(), 1e-9);
+
+        Map<String, Object> units = buildingAttrs(osmPolygon(Map.of(
+                "building", "yes", "height", "15 m", "min_height", "50ft")));
+        assertEquals(15.0 + 50 * 0.3048, ((Number) units.get("render_height")).doubleValue(), 1e-9);
+        assertEquals(50 * 0.3048, ((Number) units.get("render_min_height")).doubleValue(), 1e-9);
+    }
+
+    @Test
+    void aerowayBuildingsAndDamEmitBuildingLayer() {
+        Map<String, Object> terminal = buildingAttrs(osmPolygon(Map.of("aeroway", "terminal")));
+        assertEquals(3.66, ((Number) terminal.get("render_height")).doubleValue(), 1e-9);
+        assertEquals(0.0, ((Number) terminal.get("render_min_height")).doubleValue(), 1e-9);
+
+        Map<String, Object> dam = buildingAttrs(osmPolygon(Map.of("waterway", "dam", "height", "12")));
+        assertEquals(12.0, ((Number) dam.get("render_height")).doubleValue(), 1e-9);
+    }
+
+    @Test
+    void customVectorBuildingsNormalizeHeightColumnsToNumericAttributes() {
+        Map<String, Object> upper = buildingAttrs(SimpleFeature.create(polygon(),
+                Map.of("FCLASS", "building", "HEIGHT", "25", "BUILDING:LEVELS", "6"),
+                OpenMapTilesProfile.SHAPEFILE_SOURCE, "buildings", 1));
+        assertEquals(25.0, ((Number) upper.get("render_height")).doubleValue(), 1e-9);
+        assertEquals(0.0, ((Number) upper.get("render_min_height")).doubleValue(), 1e-9);
+
+        Map<String, Object> precomputed = buildingAttrs(SimpleFeature.create(polygon(),
+                Map.of("fclass", "building", "render_height", "18", "render_min_height", "3"),
+                OpenMapTilesProfile.GPKG_SOURCE, "buildings", 1));
+        assertEquals(18.0, ((Number) precomputed.get("render_height")).doubleValue(), 1e-9);
+        assertEquals(3.0, ((Number) precomputed.get("render_min_height")).doubleValue(), 1e-9);
+    }
+
     private static SourceFeature osmPoint(Map<String, Object> tags) {
         Geometry point = GEOMETRY.createPoint(new Coordinate(104.06, 30.66));
         return SimpleFeature.create(point, tags, OpenMapTilesProfile.OSM_SOURCE, null, 1);
+    }
+
+    private static SourceFeature osmPolygon(Map<String, Object> tags) {
+        return SimpleFeature.create(polygon(), tags, OpenMapTilesProfile.OSM_SOURCE, null, 1);
+    }
+
+    private static Geometry polygon() {
+        return GEOMETRY.createPolygon(new Coordinate[]{
+                new Coordinate(104.06, 30.66), new Coordinate(104.08, 30.66),
+                new Coordinate(104.08, 30.68), new Coordinate(104.06, 30.68),
+                new Coordinate(104.06, 30.66)});
+    }
+
+    private static Map<String, Object> buildingAttrs(SourceFeature feature) {
+        FeatureCollector features = emit(feature);
+        List<FeatureCollector.Feature> list = new ArrayList<>();
+        features.iterator().forEachRemaining(list::add);
+        return list.stream()
+                .filter(item -> OpenMapTilesProfile.LAYER_BUILDING.equals(item.getLayer()))
+                .findFirst().orElseThrow()
+                .getAttrsAtZoom(14);
     }
 
     private static FeatureCollector emit(SourceFeature feature) {

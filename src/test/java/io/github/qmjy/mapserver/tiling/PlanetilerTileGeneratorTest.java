@@ -19,6 +19,7 @@ package io.github.qmjy.mapserver.tiling;
 import com.google.protobuf.ByteString;
 import crosby.binary.Fileformat;
 import crosby.binary.Osmformat;
+import vector_tile.VectorTileProto;
 import io.github.qmjy.mapserver.config.AppConfig;
 import org.geotools.api.data.SimpleFeatureStore;
 import org.geotools.api.feature.simple.SimpleFeature;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.locationtech.jts.geom.Coordinate;
 import org.locationtech.jts.geom.GeometryFactory;
 
+import java.io.ByteArrayInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -51,6 +53,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.Deflater;
+import java.util.zip.GZIPInputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -132,6 +135,48 @@ public class PlanetilerTileGeneratorTest {
              ResultSet rs = statement.executeQuery("SELECT count(*) FROM tiles")) {
             assertTrue(rs.next() && rs.getInt(1) > 0, "OSM PBF 应写出瓦片");
         }
+    }
+
+    /**
+     * 端到端验证 building 图层的 render_height / render_min_height 在 MVT 瓦片中是数值类型，
+     * 而不是字符串：MapLibre 的 fill-extrusion-height / base 只接受数值。
+     */
+    @Test
+    void buildingHeightsAreEncodedAsNumericMvtAttributes(@TempDir Path datapath) throws Exception {
+        writeBuildingShapefile(datapath);
+        TileSource source = TileSourceScanner.scan(datapath.toFile()).stream()
+                .filter(item -> "buildings".equals(item.name()))
+                .findFirst().orElseThrow();
+
+        File output = PlanetilerTileGenerator.generate(source, datapath.toFile(), config(datapath, 14));
+        Map<String, VectorTileProto.Tile.Value> values = new LinkedHashMap<>();
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + output.getAbsolutePath());
+             Statement statement = connection.createStatement();
+             ResultSet rs = statement.executeQuery("SELECT tile_data FROM tiles WHERE zoom_level = 14")) {
+            assertTrue(rs.next(), "z14 应产出包含建筑物的瓦片");
+            VectorTileProto.Tile tile = parseMvtTile(rs.getBytes(1));
+            for (VectorTileProto.Tile.Layer layer : tile.getLayersList()) {
+                if (!"building".equals(layer.getName())) {
+                    continue;
+                }
+                for (VectorTileProto.Tile.Feature feature : layer.getFeaturesList()) {
+                    for (int i = 0; i + 1 < feature.getTagsCount(); i += 2) {
+                        String key = layer.getKeys(feature.getTags(i));
+                        if ("render_height".equals(key) || "render_min_height".equals(key)) {
+                            values.put(key, layer.getValues(feature.getTags(i + 1)));
+                        }
+                    }
+                }
+            }
+        }
+        VectorTileProto.Tile.Value height = values.get("render_height");
+        VectorTileProto.Tile.Value minHeight = values.get("render_min_height");
+        assertTrue(height != null && (height.hasDoubleValue() || height.hasIntValue()),
+                "render_height 必须以 MVT 数值类型编码");
+        assertTrue(minHeight != null && (minHeight.hasDoubleValue() || minHeight.hasIntValue()),
+                "render_min_height 必须以 MVT 数值类型编码");
+        assertEquals(24.0, height.hasDoubleValue() ? height.getDoubleValue() : height.getIntValue(), 1e-9);
+        assertEquals(3.0, minHeight.hasDoubleValue() ? minHeight.getDoubleValue() : minHeight.getIntValue(), 1e-9);
     }
 
     /** 手工构造只含一条 highway=primary 道路的最小合法 .osm.pbf。 */
@@ -237,12 +282,62 @@ public class PlanetilerTileGeneratorTest {
         return file;
     }
 
+    private static VectorTileProto.Tile parseMvtTile(byte[] raw) throws IOException {
+        byte[] bytes = raw;
+        if (raw.length >= 2 && (raw[0] & 0xff) == 0x1f && (raw[1] & 0xff) == 0x8b) {
+            try (GZIPInputStream gzip = new GZIPInputStream(new ByteArrayInputStream(raw))) {
+                bytes = gzip.readAllBytes();
+            }
+        }
+        return VectorTileProto.Tile.parseFrom(bytes);
+    }
+
+    private static File writeBuildingShapefile(Path datapath) throws Exception {
+        Path folder = Files.createDirectories(datapath.resolve("source").resolve("shapefile"));
+        File file = folder.resolve("buildings.shp").toFile();
+        Map<String, Object> params = new HashMap<>();
+        params.put(ShapefileDataStoreFactory.URLP.key, file.toURI().toURL());
+        params.put(ShapefileDataStoreFactory.CREATE_SPATIAL_INDEX.key, Boolean.FALSE);
+        ShapefileDataStoreFactory factory = new ShapefileDataStoreFactory();
+        ShapefileDataStore store = (ShapefileDataStore) factory.createNewDataStore(params);
+        try {
+            store.createSchema(DataUtilities.createType("buildings",
+                    "the_geom:Polygon:srid=4326,fclass:String,height:String,min_height:String"));
+            SimpleFeatureType type = store.getFeatureSource(store.getTypeNames()[0]).getSchema();
+            GeometryFactory geometry = new GeometryFactory();
+            SimpleFeatureBuilder builder = new SimpleFeatureBuilder(type);
+            List<SimpleFeature> features = new ArrayList<>();
+            builder.add(geometry.createPolygon(new Coordinate[]{
+                    new Coordinate(104.0600, 30.6600), new Coordinate(104.0620, 30.6600),
+                    new Coordinate(104.0620, 30.6620), new Coordinate(104.0600, 30.6620),
+                    new Coordinate(104.0600, 30.6600)}));
+            builder.add("building");
+            builder.add("24");
+            builder.add("3");
+            features.add(builder.buildFeature("buildings.1"));
+            SimpleFeatureStore featureStore = (SimpleFeatureStore) store.getFeatureSource(store.getTypeNames()[0]);
+            featureStore.addFeatures(new ListFeatureCollection(type, features));
+        } finally {
+            store.dispose();
+        }
+        Files.writeString(folder.resolve("buildings.prj"), """
+                GEOGCS["WGS 84",DATUM["WGS_1984",SPHEROID["WGS 84",6378137,298.257223563]],
+                PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433],
+                AXIS["Longitude",EAST],AXIS["Latitude",NORTH],AUTHORITY["EPSG","4326"]]
+                """);
+        return file;
+    }
+
     private static AppConfig config(Path datapath) throws Exception {
+        return config(datapath, 10);
+    }
+
+    private static AppConfig config(Path datapath, int maxzoom) throws Exception {
         Constructor<AppConfig> constructor = AppConfig.class.getDeclaredConstructor();
         constructor.setAccessible(true);
         AppConfig config = constructor.newInstance();
         for (Map.Entry<String, Object> entry : Map.<String, Object>of(
-                "dataPath", datapath.toString(), "tilegenMinzoom", 0, "tilegenMaxzoom", 10,
+                "dataPath", datapath.toString(), "tilegenMinzoom", 0, "tilegenMaxzoom", maxzoom,
                 "tilegenThreads", 1).entrySet()) {
             Field field = AppConfig.class.getDeclaredField(entry.getKey());
             field.setAccessible(true);
