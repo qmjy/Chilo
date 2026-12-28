@@ -31,6 +31,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -78,9 +79,8 @@ public final class PlanetilerTileGenerator {
     public static File generate(TileSource source, File datapath, AppConfig config) throws IOException {
         File output = source.output(datapath);
         File tmpDir = new File(datapath, ".planetiler" + File.separator + source.name());
-        Files.createDirectories(tmpDir.toPath());
+        cleanTmpDir(tmpDir);
         File staging = new File(tmpDir, "output.mbtiles");
-        Files.deleteIfExists(staging.toPath());
 
         int threads = resolveThreads(config);
         int heapMb = config.getTilegenMaxHeapMb() > 0 ? config.getTilegenMaxHeapMb() : DEFAULT_MAX_HEAP_MB;
@@ -94,7 +94,8 @@ public final class PlanetilerTileGenerator {
                 source.kind().getFormat(), source.input(), output, heapMb, threads);
 
         try {
-            runChild(command, tmpDir, output.getName(), heapMb);
+            // 工作目录必须放在 tmpDir 之外，见 runChild 的说明
+            runChild(command, childWorkingDir(tmpDir), output.getName(), heapMb);
             if (!staging.isFile() || staging.length() == 0) {
                 throw new IOException("Planetiler 子进程未生成有效的 mbtiles：" + staging);
             }
@@ -225,9 +226,40 @@ public final class PlanetilerTileGenerator {
         return null;
     }
 
-    private static void runChild(List<String> command, File tmpDir, String outputName, int heapMb) throws IOException {
+    /** 切片子进程的工作目录：必须是 Planetiler tmpdir 的父目录（{@code .planetiler}）。 */
+    static File childWorkingDir(File tmpDir) {
+        return tmpDir.getParentFile();
+    }
+
+    /**
+     * 清理上一轮残留的 Planetiler 临时文件（node.db / feature.db / multipolygon.db / output.mbtiles）。
+     * 目录被其它进程占有时直接抛出可读错误，避免子进程内 Planetiler 只记录一条删除失败日志后带病继续。
+     */
+    private static void cleanTmpDir(File tmpDir) throws IOException {
+        Path path = tmpDir.toPath();
+        if (Files.exists(path)) {
+            try (var walker = Files.walk(path)) {
+                for (Path entry : walker.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.deleteIfExists(entry);
+                }
+            } catch (IOException e) {
+                throw new IOException("Planetiler 临时目录被占用（可能存在残留的切片子进程），请结束占用进程后重试："
+                        + path, e);
+            }
+        }
+        Files.createDirectories(path);
+    }
+
+    /**
+     * @param workingDir 子进程工作目录，需位于 Planetiler tmpdir 之外（这里传 {@code .planetiler}）。
+     *                    Windows 会为运行中的进程持有当前目录句柄，若把工作目录设为 tmpdir，
+     *                    Planetiler.run() 启动时清理临时目录的 {@code FileUtils.delete(tmpDir, ...)}
+     *                    会因共享冲突报 "The process cannot access the file because it is being used by
+     *                    another process"，残留临时文件也无法被清除。
+     */
+    private static void runChild(List<String> command, File workingDir, String outputName, int heapMb) throws IOException {
         Process process = new ProcessBuilder(command)
-                .directory(tmpDir)
+                .directory(workingDir)
                 .inheritIO()
                 .start();
         boolean interrupted = false;

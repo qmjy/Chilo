@@ -56,6 +56,7 @@ import java.util.zip.Deflater;
 import java.util.zip.GZIPInputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -177,6 +178,19 @@ public class PlanetilerTileGeneratorTest {
                 "render_min_height 必须以 MVT 数值类型编码");
         assertEquals(24.0, height.hasDoubleValue() ? height.getDoubleValue() : height.getIntValue(), 1e-9);
         assertEquals(3.0, minHeight.hasDoubleValue() ? minHeight.getDoubleValue() : minHeight.getIntValue(), 1e-9);
+    }
+
+    /**
+     * Windows 会为运行中的进程持有当前目录句柄：若切片子进程 CWD 落在 Planetiler tmpdir 内，
+     * Planetiler.run() 启动时的 FileUtils.delete(tmpDir, ...) 会因共享冲突报
+     * "The process cannot access the file because it is being used by another process"。
+     */
+    @Test
+    void childWorkingDirIsOutsidePlanetilerTmpDir(@TempDir Path datapath) {
+        File tmpDir = new File(datapath.toFile(), ".planetiler" + File.separator + "china-261226");
+        File workingDir = PlanetilerTileGenerator.childWorkingDir(tmpDir);
+        assertEquals(datapath.resolve(".planetiler").toFile().getAbsolutePath(), workingDir.getAbsolutePath());
+        assertNotEquals(tmpDir.getAbsolutePath(), workingDir.getAbsolutePath());
     }
 
     /** 手工构造只含一条 highway=primary 道路的最小合法 .osm.pbf。 */

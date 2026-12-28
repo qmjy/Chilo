@@ -65,7 +65,10 @@ public class OpenMapTilesProfileTest {
         features.iterator().forEachRemaining(list::add);
         assertEquals(1, list.size());
         Map<String, Object> attrs = list.getFirst().getAttrsAtZoom(14);
-        assertEquals("restaurant", attrs.get("class"));
+        // 与 tilemaker GetPOIRank 一致：poiClasses 无映射时 class=OSM 键，subclass=标签值
+        assertEquals("amenity", attrs.get("class"));
+        assertEquals("restaurant", attrs.get("subclass"));
+        assertEquals(25, attrs.get("rank"));
         assertEquals("川菜馆", attrs.get("name"));
         assertEquals("Sichuan Restaurant", attrs.get("name_en"));
         assertEquals("川菜馆", attrs.get("name:zh"));
