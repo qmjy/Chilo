@@ -1,4 +1,5 @@
-# 青罗地图
+# 青罗地图<a href="https://github.com/qmjy/Chilo/blob/main/README-en.md"><img align="right" src=".github/readme/lang-en.svg" alt="English"></a>
+<!-- The language labels are images so that they can float beside the title. They float right, so they are listed in reverse display order. -->
 
 ![青罗地图](assets/logo_320x320.png)
 
@@ -54,14 +55,15 @@ java -jar Chilo-xxx.jar --datapath="your data path"
 数据目录也可写在 `application.yml` 的 `data-path`（或设置环境变量 `DATAPATH`）中；
 `--dataPath` / `--data-path` 为兼容别名，四种写法等价。
 
-运行测试时同样用 `--datapath` 注入数据目录（未注入时依赖真实数据的集成用例会自动跳过）：
+运行测试时通过全局参数 `CHILO_DATA_PATH` 注入数据目录（未注入时依赖真实数据的集成用例会自动跳过）：
 
 ```bash
-mvn test -Ddatapath="your data path"
+mvn test -DCHILO_DATA_PATH="your data path"
 ```
 
-也可以把 `datapath=` 写进 `src/test/resources/chilo-test.local.properties`（已被 `.gitignore`
-忽略），仓库内的 `chilo-test.properties` 只是空值模板。
+也可以设置环境变量 `CHILO_DATA_PATH="your data path"`，或把 `CHILO_DATA_PATH=`
+写进 `src/test/resources/chilo-test.local.properties`（已被 `.gitignore`
+忽略），仓库内的 `chilo-test.properties` 只是空值模板。旧参数 `datapath` 仍作为兼容别名保留。
 
 ## 资源结构
 

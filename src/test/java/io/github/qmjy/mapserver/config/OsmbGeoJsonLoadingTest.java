@@ -61,7 +61,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * 会拒绝第二套实例并静默丢弃后续要素（真实 23050 个要素只剩 77 个），导致
  * {@code initRootNode} 取不到父级要素抛 NPE，应用启动失败。</p>
  *
- * <p>全部夹具在 {@link TempDir} 内构造，不依赖本机路径；真实数据集用例通过 {@code --datapath}
+ * <p>全部夹具在 {@link TempDir} 内构造，不依赖本机路径；真实数据集用例通过 {@code CHILO_DATA_PATH}
  * 注入，缺省时自动跳过。</p>
  */
 public class OsmbGeoJsonLoadingTest {
@@ -189,14 +189,14 @@ public class OsmbGeoJsonLoadingTest {
     }
 
     /**
-     * 真实数据集验收：{@code --datapath} 下 OSMB 目录里的任意 geojson，凡带 osm_id 的要素
+     * 真实数据集验收：{@code CHILO_DATA_PATH} 下 OSMB 目录里的任意 geojson，凡带 osm_id 的要素
      * 都必须全部进入索引，且能构建出根节点。本用例直接按文件走 SPI 链路，不依赖启动扫描的
-     * 旧版目录兼容；未配置 datapath 时自动跳过。
+     * 旧版目录兼容；未配置 CHILO_DATA_PATH 时自动跳过。
      */
     @Test
     void realOsmbBoundaryFileIsFullyIndexed() throws IOException {
         Path osmb = TestDataPath.file("OSMB").filter(Files::isDirectory).orElse(null);
-        Assumptions.assumeTrue(osmb != null, "未配置 --datapath 或 OSMB 目录不存在，跳过真实数据集验收");
+        Assumptions.assumeTrue(osmb != null, "未配置 CHILO_DATA_PATH 或 OSMB 目录不存在，跳过真实数据集验收");
         List<Path> files;
         try (Stream<Path> stream = Files.list(osmb)) {
             files = stream.filter(path -> path.getFileName().toString().toLowerCase().endsWith(".geojson"))

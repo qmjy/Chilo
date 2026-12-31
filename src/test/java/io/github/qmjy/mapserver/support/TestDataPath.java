@@ -28,9 +28,11 @@ import java.util.Properties;
  *
  * <p>优先级（高 → 低）：</p>
  * <ol>
- *     <li>启动参数 {@code --datapath=xxx} 或 JVM 属性 {@code -Ddatapath=xxx}
- *         （Maven 下即 {@code mvn test -Ddatapath=xxx}，也兼容 {@code dataPath} / {@code data-path}）；</li>
- *     <li>环境变量 {@code CHILO_DATAPATH} / {@code DATAPATH}；</li>
+ *     <li>全局参数 {@code --CHILO_DATA_PATH=xxx} 或 JVM 属性 {@code -DCHILO_DATA_PATH=xxx}
+ *         （Maven 下即 {@code mvn test -DCHILO_DATA_PATH=xxx}）；</li>
+ *     <li>环境变量 {@code CHILO_DATA_PATH}；</li>
+ *     <li>兼容旧参数 {@code --datapath} / {@code -Ddatapath} / {@code -DdataPath} /
+ *         {@code -Ddata-path} 及环境变量 {@code CHILO_DATAPATH} / {@code DATAPATH}；</li>
  *     <li>本机配置文件 {@code src/test/resources/chilo-test.local.properties}（已在 .gitignore 中）；</li>
  *     <li>仓库内配置模板 {@code src/test/resources/chilo-test.properties}，默认留空。</li>
  * </ol>
@@ -40,7 +42,9 @@ import java.util.Properties;
  */
 public final class TestDataPath {
 
-    public static final String PROPERTY = "datapath";
+    /** 测试数据目录的全局参数名（JVM 属性 / 环境变量 / 配置文件键）。 */
+    public static final String PROPERTY = "CHILO_DATA_PATH";
+    private static final String LEGACY_PROPERTY = "datapath";
     public static final String LEGACY_TILESETS_PROPERTY = "chilo.tilesets.dir";
 
     private static final String CONFIG_RESOURCE = "chilo-test.properties";
@@ -74,7 +78,7 @@ public final class TestDataPath {
                 .orElse(UNCONFIGURED_PLACEHOLDER.resolve("tilesets"));
     }
 
-    /** 按相对片段解析数据目录下的文件；未配置 datapath 时返回 empty。 */
+    /** 按相对片段解析数据目录下的文件；未配置 CHILO_DATA_PATH 时返回 empty。 */
     public static Optional<Path> file(String... segments) {
         return ROOT.map(root -> {
             Path path = root;
@@ -95,18 +99,22 @@ public final class TestDataPath {
         String value = firstNonBlank(
                 commandLineOption(PROPERTY),
                 System.getProperty(PROPERTY),
+                System.getenv(PROPERTY),
+                commandLineOption(LEGACY_PROPERTY),
+                System.getProperty(LEGACY_PROPERTY),
                 System.getProperty("dataPath"),
                 System.getProperty("data-path"),
                 System.getenv("CHILO_DATAPATH"),
                 System.getenv("DATAPATH"),
-                config(PROPERTY));
+                config(PROPERTY),
+                config(LEGACY_PROPERTY));
         if (value == null) {
             return Optional.empty();
         }
         return Optional.of(Path.of(value).toAbsolutePath().normalize());
     }
 
-    /** 兼容 {@code --datapath=xxx} 与 {@code --datapath xxx} 两种写法。 */
+    /** 兼容 {@code --CHILO_DATA_PATH=xxx} 与 {@code --CHILO_DATA_PATH xxx} 两种写法。 */
     private static String commandLineOption(String key) {
         String command = System.getProperty("sun.java.command");
         if (command == null || command.isBlank()) {
@@ -154,7 +162,7 @@ public final class TestDataPath {
 
     /** 供断言友好地描述数据目录，不输出绝对路径以外的任何本机信息。 */
     public static String describe() {
-        return ROOT.map(Path::toString).orElse("<未配置 --datapath>");
+        return ROOT.map(Path::toString).orElse("<未配置 CHILO_DATA_PATH>");
     }
 
     public static boolean isRegularFile(Path path) {

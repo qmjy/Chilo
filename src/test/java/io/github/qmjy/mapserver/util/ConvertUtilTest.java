@@ -44,7 +44,7 @@ import java.util.*;
 /**
  * 行政区划 GeoJSON 合并用例（江西省：-913109）。
  *
- * <p>所有输入/输出路径由 {@code --datapath} 与测试配置解析，仓库中不保留任何
+ * <p>所有输入/输出路径由全局参数 {@code CHILO_DATA_PATH} 与测试配置解析，仓库中不保留任何
  * 本机绝对路径或用户名；数据不存在时自动跳过。</p>
  */
 public class ConvertUtilTest {
@@ -67,7 +67,7 @@ public class ConvertUtilTest {
 
     @Test
     public void convert() throws IOException {
-        Assumptions.assumeTrue(TestDataPath.isConfigured(), "未配置 --datapath，跳过数据转换用例");
+        Assumptions.assumeTrue(TestDataPath.isConfigured(), "未配置 CHILO_DATA_PATH，跳过数据转换用例");
         Path osmb = osmbFile();
         Path origin = originFile();
         Path target = targetFile();

@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * 用手工构造的最小数据包覆盖 Esri tile-package-spec 的关键分支，
- * 不依赖 --datapath 指定的外部数据即可验证 V1/V2 compact cache、WKT/WKID 坐标换算与格式映射。
+ * 不依赖 {@code CHILO_DATA_PATH} 指定的外部数据即可验证 V1/V2 compact cache、WKT/WKID 坐标换算与格式映射。
  */
 public class RasterTilePackageFixtureTest {
 

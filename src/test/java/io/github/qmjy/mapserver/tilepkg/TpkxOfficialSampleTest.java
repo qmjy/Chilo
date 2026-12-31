@@ -43,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * 用 Esri/tile-package-spec 官方样例 {@code Sample TPKX Files/Usa.tpkx} 做端到端验收。
  *
- * <p>把样例放到 {@code --datapath} 指定的 {@code tilesets/Usa.tpkx} 即可运行；
+ * <p>把样例放到 {@code CHILO_DATA_PATH} 指定的 {@code tilesets/Usa.tpkx} 即可运行；
  * 未提供时自动跳过，仓库内不保存二进制数据，也不写死任何本机路径。</p>
  *
  * @see <a href="https://github.com/Esri/tile-package-spec/blob/master/Sample%20TPKX%20Files/Usa.tpkx">Usa.tpkx</a>
@@ -59,7 +59,7 @@ public class TpkxOfficialSampleTest {
                 .filter(TestDataPath::isRegularFile)
                 .orElse(null);
         Assumptions.assumeTrue(sample != null,
-                "未配置 --datapath 或 tilesets/Usa.tpkx 不存在，跳过官方样例验收");
+                "未配置 CHILO_DATA_PATH 或 tilesets/Usa.tpkx 不存在，跳过官方样例验收");
 
         // 1) SPI 工厂必须认领 .tpkx
         Optional<DataSourceHandle> found = MapDataSourceFinder.getDataStore(sample.toFile());
