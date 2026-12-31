@@ -17,6 +17,7 @@
 package io.github.qmjy.mapserver.service;
 
 import com.graphhopper.GraphHopper;
+import com.graphhopper.GraphHopperConfig;
 import com.graphhopper.config.Profile;
 import io.github.qmjy.mapserver.MapServerDataCenter;
 import io.github.qmjy.mapserver.config.AppConfig;
@@ -78,15 +79,51 @@ public class AsyncService {
      */
     @Async("asyncServiceExecutor")
     public void loadOsmPbfRoute(File osmPbfFile) {
-        GraphHopper hopper = new GraphHopper();
-
-        hopper.setOSMFile(osmPbfFile.getAbsolutePath());
-        // 读取完OSM数据之后会构建路线图，此处配置图的存储路径
-        hopper.setGraphHopperLocation(getCacheLocation(osmPbfFile));
-
-        hopper.setProfiles(new Profile("car").setVehicle("car").setTurnCosts(false), new Profile("bike").setVehicle("bike").setTurnCosts(false), new Profile("foot").setVehicle("foot").setTurnCosts(false));
-        hopper.importOrLoad();
+        String cacheLocation = getCacheLocation(osmPbfFile);
+        GraphHopper hopper = createRouteGraph(osmPbfFile, cacheLocation);
+        try {
+            hopper.importOrLoad();
+        } catch (RuntimeException e) {
+            // 旧版本（如 9.0-pre1）生成的路网缓存与 GraphHopper 10 不兼容，清理后重新构建
+            LOGGER.warn("加载路网缓存失败，清理缓存并重新构建：{}", cacheLocation, e);
+            try {
+                hopper.close();
+            } catch (Exception ignored) {
+                // 忽略关闭失败，继续清理缓存
+            }
+            FileUtils.deleteQuietly(new File(cacheLocation));
+            getCacheLocation(osmPbfFile);
+            hopper = createRouteGraph(osmPbfFile, cacheLocation);
+            hopper.importOrLoad();
+        }
         mapServerDataCenter.initHopper(osmPbfFile.getName(), hopper);
+    }
+
+    private static GraphHopper createRouteGraph(File osmPbfFile, String cacheLocation) {
+        // GraphHopper 10 起移除了 setVehicle，出行方式由内置 custom model 定义
+        GraphHopperConfig config = new GraphHopperConfig();
+        config.putObject("datareader.file", osmPbfFile.getAbsolutePath());
+        // 读取完OSM数据之后会构建路线图，此处配置图的存储路径
+        config.putObject("graph.location", cacheLocation);
+        config.setProfiles(List.of(
+                createProfile("car", "car.json"),
+                createProfile("bike", "bike.json"),
+                createProfile("foot", "foot.json")
+        ));
+        config.putObject("graph.encoded_values", "car_access, car_average_speed, bike_access, bike_average_speed, bike_priority, roundabout, mtb_rating, hike_rating, foot_access, foot_average_speed, foot_priority");
+        // GraphHopper 10 要求显式配置忽略的 highway 类型；车/骑/步行共用一张图，此处不忽略任何类型
+        config.putObject("import.osm.ignored_highways", "");
+        return new GraphHopper().init(config);
+    }
+
+    /**
+     * GraphHopper 10 的 Profile 构造器默认写入空 custom_model，需移除后再指定内置 custom_model_files
+     */
+    private static Profile createProfile(String name, String customModelFile) {
+        Profile profile = new Profile(name);
+        profile.getHints().remove("custom_model");
+        profile.putHint("custom_model_files", List.of(customModelFile));
+        return profile;
     }
 
     @NotNull

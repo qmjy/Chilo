@@ -58,9 +58,10 @@
         <!-- 与 project 的 GeoTools 33.2 / Java 21 对齐：planetiler-core 0.9.2 内部正是 GeoTools 33.2 -->
         <planetiler.version>0.9.2</planetiler.version>
         <protobuf.version>4.32.1</protobuf.version>
-        <!-- Planetiler 0.9.2 要求 HPPC >= 0.10.0（checkDiskSpace 依赖 Accountable）；
-             GraphHopper 9.0-pre1 会先引入 0.8.1，默认仲裁会让 Planetiler 在 OSM 切片时 NoClassDefFoundError -->
-        <hppc.version>0.10.0</hppc.version>
+        <!-- graphhopper-core 10.2 依赖 HPPC 0.8.1（使用该版本 API）；Planetiler 0.9.2 声明 HPPC 0.10.0。
+             两者 API 不兼容，统一使用 GraphHopper 要求的 0.8.1，保证路径规划正常 -->
+        <hppc.version>0.8.1</hppc.version>
+        <planetiler.hppc.version>0.10.0</planetiler.hppc.version>
         <maven.compiler.source>21</maven.compiler.source>
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -207,7 +208,7 @@
         <dependency>
             <groupId>com.graphhopper</groupId>
             <artifactId>graphhopper-core</artifactId>
-            <version>9.0-pre1</version>
+            <version>10.2</version>
             <exclusions>
                 <exclusion>
                     <groupId>com.graphhopper.external</groupId>
@@ -322,6 +323,36 @@
                                     <filtering>false</filtering>
                                 </resource>
                             </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- 切片子进程使用 HPPC 0.10.0（Planetiler 需要 Accountable），而主进程 GraphHopper 10.2 需要 HPPC 0.8.1。
+                 构建时把 0.10.0 的 jar 复制为 classpath 资源，子进程启动时通过 -Xbootclasspath/a 优先加载 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.6.1</version>
+                <executions>
+                    <execution>
+                        <id>copy-planetiler-hppc</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>copy</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>com.carrotsearch</groupId>
+                                    <artifactId>hppc</artifactId>
+                                    <version>${planetiler.hppc.version}</version>
+                                    <destFileName>hppc-${planetiler.hppc.version}.jar</destFileName>
+                                </artifactItem>
+                            </artifactItems>
+                            <outputDirectory>${project.build.outputDirectory}/lib</outputDirectory>
+                            <overWriteReleases>true</overWriteReleases>
+                            <overWriteSnapshots>true</overWriteSnapshots>
                         </configuration>
                     </execution>
                 </executions>

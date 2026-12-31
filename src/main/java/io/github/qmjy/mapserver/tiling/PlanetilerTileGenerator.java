@@ -65,6 +65,9 @@ public final class PlanetilerTileGenerator {
 
     private static final int DEFAULT_MAX_HEAP_MB = 2048;
 
+    /** 与 pom.xml 中 planetiler.hppc.version 保持一致。 */
+    private static final String PLANETILER_HPPC_VERSION = "0.10.0";
+
     private PlanetilerTileGenerator() {
     }
 
@@ -87,8 +90,9 @@ public final class PlanetilerTileGenerator {
         String projection = source.kind() == DataSourceKind.SHAPEFILE && !hasProjectionFile(source.input())
                 ? DEFAULT_SHAPEFILE_PROJECTION : "";
 
+        File planetilerHppcJar = extractPlanetilerHppcJar(tmpDir);
         List<String> command = buildCommand(heapMb, source.kind(), source.input(), staging, tmpDir,
-                config.getTilegenMinzoom(), config.getTilegenMaxzoom(), threads, projection);
+                config.getTilegenMinzoom(), config.getTilegenMaxzoom(), threads, projection, planetilerHppcJar);
 
         LOGGER.info("开始切片 [{}]：{} -> {}（heap={}m, threads={}）",
                 source.kind().getFormat(), source.input(), output, heapMb, threads);
@@ -108,6 +112,7 @@ public final class PlanetilerTileGenerator {
             }
         } finally {
             Files.deleteIfExists(staging.toPath());
+            Files.deleteIfExists(planetilerHppcJar.toPath());
         }
         LOGGER.info("切片完成 [{}]：{}（{} 字节）", source.kind().getFormat(), output.getName(), output.length());
         return output;
@@ -163,11 +168,31 @@ public final class PlanetilerTileGenerator {
                 : Math.min(Runtime.getRuntime().availableProcessors(), DEFAULT_MAX_THREADS);
     }
 
+    /**
+     * 切片子进程需要 HPPC 0.10.0（Planetiler 依赖 Accountable），而主进程因 GraphHopper 10.2 必须使用 HPPC 0.8.1。
+     * 从 classpath 资源中取出随包携带的 HPPC 0.10.0 jar，供子进程通过 {@code -Xbootclasspath/a} 优先加载，
+     * 使两个进程各自使用兼容的 HPPC 版本。
+     */
+    private static File extractPlanetilerHppcJar(File tmpDir) throws IOException {
+        String resource = "/lib/hppc-" + PLANETILER_HPPC_VERSION + ".jar";
+        try (java.io.InputStream in = PlanetilerTileGenerator.class.getResourceAsStream(resource)) {
+            if (in == null) {
+                throw new IOException("classpath 缺少切片子进程所需的 HPPC 资源：" + resource);
+            }
+            File jar = Files.createTempFile("chilo-planetiler-hppc-", ".jar").toFile();
+            Files.copy(in, jar.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            return jar;
+        }
+    }
+
     private static List<String> buildCommand(int heapMb, DataSourceKind kind, File input, File staging,
-                                             File tmpDir, int minzoom, int maxzoom, int threads, String projection) {
+                                             File tmpDir, int minzoom, int maxzoom, int threads, String projection,
+                                             File planetilerHppcJar) {
         String javaBin = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         List<String> command = new ArrayList<>();
         command.add(javaBin);
+        // 让 Planetiler 子进程优先加载 HPPC 0.10.0，避免与主进程 GraphHopper 所需的 HPPC 0.8.1 冲突
+        command.add("-Xbootclasspath/a:" + planetilerHppcJar.getAbsolutePath());
         command.add("-Xmx" + Math.max(512, heapMb) + "m");
         // 限制直接内存，避免 RocketDB / mmap 间接占用失控
         command.add("-XX:MaxDirectMemorySize=256m");
